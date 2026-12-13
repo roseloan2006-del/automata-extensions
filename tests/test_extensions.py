@@ -67,3 +67,8 @@ def test_determinize_and_minimize(nfa):
     assert len(mini.states) == 2
     for word in WORDS:
         assert mini.accepts_input(word) == nfa.accepts_input(word)
+
+def test_comparison(dfa):
+    assert dfa.is_equivalent(dfa.complete())
+    assert dfa.distinguishing_word(dfa.complemented()) == ""
+    assert dfa.is_included_in(dfa)

@@ -4,9 +4,10 @@ from .mixins.accessibility import AccessibilityMixin
 from .mixins.completion import CompletionMixin
 from .mixins.execution import ExecutionMixin
 from .mixins.minimization import MinimizationMixin
+from .mixins.comparison import ComparisonMixin
 
 
-class ExtendedDFA(AccessibilityMixin, CompletionMixin, ExecutionMixin, MinimizationMixin, DFA):
+class ExtendedDFA(AccessibilityMixin, CompletionMixin, ExecutionMixin, MinimizationMixin, ComparisonMixin, DFA):
     """DFA d'automata-lib enrichi avec nos méthodes."""
 
     def _restrict(self, keep):

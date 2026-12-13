@@ -1,0 +1,122 @@
+# Documentation de automata-extensions
+
+Les exemples se lancent depuis la racine du projet et utilisent `exemples.py` :
+- `dfa` accepte uniquement « ab » ; son état `x` est inatteignable.
+- `nfa` accepte les mots finissant par « a » et contient une ε-transition.
+
+## Classes
+
+### ExtendedDFA
+Automate déterministe d'automata-lib, avec les méthodes ci-dessous.
+```python
+from exemples import dfa
+print(type(dfa).__name__)  # ExtendedDFA
+```
+
+### ExtendedNFA
+Automate non déterministe d'automata-lib, avec les méthodes ci-dessous.
+```python
+from exemples import nfa
+print(type(nfa).__name__)  # ExtendedNFA
+```
+
+## Exécution (DFA et NFA)
+
+### trace(word)
+Liste des états traversés. Temps linéaire en la longueur du mot pour un DFA.
+```python
+from exemples import dfa
+print(dfa.trace("ab"))  # ['0', '1', '2']
+```
+
+### print_trace(word)
+Affiche chaque étape et le verdict.
+```python
+from exemples import nfa
+nfa.print_trace("ba")
+```
+
+## Complétion (DFA)
+Pour n états et k lettres, ces opérations sont en O(n·k).
+
+### is_complete()
+Vrai si chaque état a une transition pour chaque lettre.
+```python
+from exemples import dfa
+print(dfa.is_complete())  # False
+```
+
+### complete(sink="puits")
+Ajoute les transitions manquantes vers un état puits.
+```python
+from exemples import dfa
+print(dfa.complete().is_complete())  # True
+```
+
+### complemented()
+Complète, puis échange états finaux et non finaux.
+```python
+from exemples import dfa
+print(dfa.complemented().accepts_input("ab"))  # False
+```
+
+## Accessibilité (DFA et NFA)
+Parcours du graphe avec une pile, en O(n·m) pour n états et m transitions.
+
+### accessible_states()
+États atteignables depuis l'état initial.
+```python
+from exemples import dfa
+print(sorted(dfa.accessible_states()))  # ['0', '1', '2']
+```
+
+### coaccessible_states()
+États menant à un état final (parcours à l'envers).
+```python
+from exemples import dfa
+print(sorted(dfa.coaccessible_states()))  # ['0', '1', '2', 'x']
+```
+
+### useful_states()
+Intersection des deux ensembles précédents.
+```python
+from exemples import dfa
+print(sorted(dfa.useful_states()))  # ['0', '1', '2']
+```
+
+### trim()
+Supprime les états inutiles (l'état initial est toujours gardé).
+```python
+from exemples import dfa
+print(sorted(dfa.trim().states))  # ['0', '1', '2']
+```
+
+## Transformations
+
+### determinize() (NFA)
+Construction des sous-ensembles (d'automata-lib). Jusqu'à 2^n états.
+```python
+from exemples import nfa
+print(len(nfa.determinize().states))  # 3
+```
+
+### without_epsilon() (NFA)
+Remplace les ε-transitions par des transitions directes, en temps polynomial.
+```python
+from exemples import nfa
+print(nfa.without_epsilon().accepts_input("ba"))  # True
+```
+
+### minimized() (DFA)
+Automate minimal, calculé par automata-lib.
+```python
+from exemples import nfa
+print(len(nfa.determinize().minimized().states))  # 2
+```
+
+### is_minimal() (DFA)
+Vrai si le nombre d'états est déjà minimal.
+```python
+from exemples import nfa
+print(nfa.determinize().minimized().is_minimal())  # True
+```
