@@ -1,0 +1,69 @@
+import pytest
+
+from automata_extensions.fa.dfa import ExtendedDFA
+from automata_extensions.fa.nfa import ExtendedNFA
+
+
+@pytest.fixture
+def dfa():
+    """Seul le mot "ab" est accepté ; l'état "x" est inatteignable."""
+    return ExtendedDFA(
+        states={"0", "1", "2", "x"},
+        input_symbols={"a", "b"},
+        transitions={"0": {"a": "1"}, "1": {"b": "2"}, "2": {}, "x": {"a": "2"}},
+        initial_state="0",
+        final_states={"2"},
+        allow_partial=True,
+    )
+
+
+@pytest.fixture
+def nfa():
+    """Mots qui finissent par "a", avec une ε-transition."""
+    return ExtendedNFA(
+        states={"i", "p", "q"},
+        input_symbols={"a", "b"},
+        transitions={"i": {"": {"p"}}, "p": {"a": {"p", "q"}, "b": {"p"}}},
+        initial_state="i",
+        final_states={"q"},
+    )
+
+
+WORDS = ["", "a", "b", "ab", "ba", "aba", "abb"]
+
+
+def test_trace(dfa):
+    assert dfa.trace("ab") == ["0", "1", "2"]
+    assert dfa.trace("b") == ["0"]
+
+
+def test_complete(dfa):
+    assert not dfa.is_complete()
+    assert dfa.complete().is_complete()
+
+
+def test_complement(dfa):
+    other = dfa.complemented()
+    for word in WORDS:
+        assert other.accepts_input(word) != dfa.accepts_input(word)
+
+
+def test_useful_states(dfa):
+    assert "x" not in dfa.accessible_states()
+    assert dfa.useful_states() == {"0", "1", "2"}
+    assert dfa.trim().states == {"0", "1", "2"}
+
+
+def test_without_epsilon(nfa):
+    result = nfa.without_epsilon()
+    assert all("" not in row for row in result.transitions.values())
+    for word in WORDS:
+        assert result.accepts_input(word) == nfa.accepts_input(word)
+
+
+def test_determinize_and_minimize(nfa):
+    mini = nfa.determinize().minimized()
+    assert mini.is_minimal()
+    assert len(mini.states) == 2
+    for word in WORDS:
+        assert mini.accepts_input(word) == nfa.accepts_input(word)
