@@ -72,3 +72,9 @@ def test_comparison(dfa):
     assert dfa.is_equivalent(dfa.complete())
     assert dfa.distinguishing_word(dfa.complemented()) == ""
     assert dfa.is_included_in(dfa)
+
+def test_dot(nfa):
+    text = nfa.to_dot()
+    assert text.startswith("digraph")
+    assert "doublecircle" in text
+    assert "ε" in text

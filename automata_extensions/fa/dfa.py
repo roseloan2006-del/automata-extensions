@@ -5,9 +5,10 @@ from .mixins.completion import CompletionMixin
 from .mixins.execution import ExecutionMixin
 from .mixins.minimization import MinimizationMixin
 from .mixins.comparison import ComparisonMixin
+from .mixins.export import ExportMixin
 
 
-class ExtendedDFA(AccessibilityMixin, CompletionMixin, ExecutionMixin, MinimizationMixin, ComparisonMixin, DFA):
+class ExtendedDFA(AccessibilityMixin, CompletionMixin, ExecutionMixin, MinimizationMixin, ComparisonMixin, ExportMixin, DFA):
     """DFA d'automata-lib enrichi avec nos méthodes."""
 
     def _restrict(self, keep):
