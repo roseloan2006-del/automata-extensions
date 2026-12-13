@@ -7,6 +7,10 @@ Extension de la bibliothèque [automata-lib](https://github.com/caleb531/automat
 - Complétion et complément (DFA)
 - États accessibles, coaccessibles, utiles, et émondage
 - Déterminisation, minimisation, suppression des ε-transitions
+- Comparaison, inclusion et contre-exemple
+- Export DOT et image
+- Miroir, préfixe-clos, quotients
+- Expression régulière par le lemme d'Arden
 
 ## Installation
 Python 3.10 ou plus, automata-lib 9.2.0.
@@ -30,7 +34,7 @@ stateDiagram-v2
     pair --> [*]
 ```
 
-Autres exemples : `demo2.py`, `demo3.py`, `demo4.py`. Documentation : `DOCUMENTATION.pdf`.
+Autres exemples : `demo2.py` à `demo8.py`. Documentation : `DOCUMENTATION.pdf`.
 
 ## Tests
 ```

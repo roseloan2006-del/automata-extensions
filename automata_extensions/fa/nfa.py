@@ -6,9 +6,11 @@ from .mixins.determinization import DeterminizationMixin
 from .mixins.export import ExportMixin
 from .mixins.reverse import ReverseMixin
 from .mixins.arden import ArdenMixin
+from .mixins.grammar import GrammarExportMixin
+from .mixins.grammar import GrammarImportMixin
 
 
-class ExtendedNFA(AccessibilityMixin, ExecutionMixin, DeterminizationMixin, ExportMixin, ReverseMixin, ArdenMixin, NFA):
+class ExtendedNFA(AccessibilityMixin, ExecutionMixin, DeterminizationMixin, ExportMixin, ReverseMixin, ArdenMixin, GrammarExportMixin, GrammarImportMixin, NFA):
     """NFA d'automata-lib enrichi avec nos méthodes."""
 
     def _restrict(self, keep):

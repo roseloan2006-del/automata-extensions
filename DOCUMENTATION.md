@@ -120,3 +120,75 @@ Vrai si le nombre d'états est déjà minimal.
 from exemples import nfa
 print(nfa.determinize().minimized().is_minimal())  # True
 ```
+
+## Comparaison (DFA)
+Parcours des couples d'états, en O(n1·n2·k). Les alphabets doivent être identiques.
+
+### distinguishing_word(other)
+Plus court mot accepté par un seul des deux automates, sinon None.
+```python
+from exemples import dfa
+print(dfa.distinguishing_word(dfa.complemented()) == "")  # True (mot vide)
+```
+
+### is_equivalent(other)
+```python
+from exemples import dfa
+print(dfa.is_equivalent(dfa.complete()))  # True
+```
+
+### is_included_in(other)
+```python
+from exemples import dfa
+print(dfa.is_included_in(dfa))  # True
+```
+
+## Export (DFA et NFA)
+
+### to_dot()
+Description Graphviz de l'automate.
+```python
+from exemples import nfa
+print(nfa.to_dot())
+```
+
+### save_image(name, fmt="png")
+Écrit le fichier DOT, puis l'image si Graphviz est installé.
+```python
+from exemples import dfa
+print(dfa.save_image("mon_dfa"))  # mon_dfa.png avec Graphviz
+```
+
+## Opérations sur le langage
+
+### mirror() (DFA et NFA)
+NFA des mots lus à l'envers.
+```python
+from exemples import dfa
+print(dfa.mirror().accepts_input("ba"))  # True
+```
+
+### is_prefix_closed() (DFA)
+```python
+from exemples import dfa
+print(dfa.is_prefix_closed())  # False
+```
+
+### quotient_left(word) (DFA)
+```python
+from exemples import dfa
+print(dfa.quotient_left("a").accepts_input("b"))  # True
+```
+
+### quotient_right(word) (DFA)
+```python
+from exemples import dfa
+print(dfa.quotient_right("b").accepts_input("a"))  # True
+```
+
+### to_regex_arden() (DFA et NFA)
+Expression régulière par le lemme d'Arden, non simplifiée (sa taille peut croître exponentiellement). Les lettres ne doivent pas être des symboles d'expression régulière.
+```python
+from exemples import dfa
+print(dfa.to_regex_arden())  # ab
+```

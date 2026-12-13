@@ -68,10 +68,12 @@ def test_determinize_and_minimize(nfa):
     for word in WORDS:
         assert mini.accepts_input(word) == nfa.accepts_input(word)
 
+
 def test_comparison(dfa):
     assert dfa.is_equivalent(dfa.complete())
     assert dfa.distinguishing_word(dfa.complemented()) == ""
     assert dfa.is_included_in(dfa)
+
 
 def test_dot(nfa):
     text = nfa.to_dot()
@@ -79,17 +81,20 @@ def test_dot(nfa):
     assert "doublecircle" in text
     assert "ε" in text
 
+
 def test_mirror(dfa, nfa):
     for automaton in (dfa, nfa):
         mirror = automaton.mirror()
         for word in WORDS:
             assert mirror.accepts_input(word[::-1]) == automaton.accepts_input(word)
 
+
 def test_prefix_and_quotients(dfa):
     assert not dfa.is_prefix_closed()
     for word in WORDS:
         assert dfa.quotient_left("a").accepts_input(word) == dfa.accepts_input("a" + word)
         assert dfa.quotient_right("b").accepts_input(word) == dfa.accepts_input(word + "b")
+
 
 @pytest.mark.parametrize("regex", ["ab", "(a|b)*a", "a*b*", "(ab|b)*", "(a|b)*abb"])
 def test_arden(regex):
@@ -100,3 +105,14 @@ def test_arden(regex):
             automaton.to_regex_arden(), input_symbols=letters
         )
         assert original.is_equivalent(result.determinize())
+
+
+def test_grammar(dfa, nfa):
+    for original in (dfa, nfa.determinize()):
+        copy = ExtendedNFA.from_grammar(original.to_grammar(), input_symbols={"a", "b"})
+        assert original.is_equivalent(copy.determinize())
+
+
+def test_grammar_not_regular():
+    with pytest.raises(ValueError):
+        ExtendedNFA.from_grammar("S -> a S b | ε")
