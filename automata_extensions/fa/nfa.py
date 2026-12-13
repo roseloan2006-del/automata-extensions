@@ -2,9 +2,10 @@ from automata.fa.nfa import NFA
 
 from .mixins.accessibility import AccessibilityMixin
 from .mixins.execution import ExecutionMixin
+from .mixins.determinization import DeterminizationMixin
 
 
-class ExtendedNFA(AccessibilityMixin, ExecutionMixin, NFA):
+class ExtendedNFA(AccessibilityMixin, ExecutionMixin, DeterminizationMixin, NFA):
     """NFA d'automata-lib enrichi avec nos méthodes."""
 
     def _restrict(self, keep):
