@@ -78,3 +78,15 @@ def test_dot(nfa):
     assert text.startswith("digraph")
     assert "doublecircle" in text
     assert "ε" in text
+
+def test_mirror(dfa, nfa):
+    for automaton in (dfa, nfa):
+        mirror = automaton.mirror()
+        for word in WORDS:
+            assert mirror.accepts_input(word[::-1]) == automaton.accepts_input(word)
+
+def test_prefix_and_quotients(dfa):
+    assert not dfa.is_prefix_closed()
+    for word in WORDS:
+        assert dfa.quotient_left("a").accepts_input(word) == dfa.accepts_input("a" + word)
+        assert dfa.quotient_right("b").accepts_input(word) == dfa.accepts_input(word + "b")

@@ -4,9 +4,10 @@ from .mixins.accessibility import AccessibilityMixin
 from .mixins.execution import ExecutionMixin
 from .mixins.determinization import DeterminizationMixin
 from .mixins.export import ExportMixin
+from .mixins.reverse import ReverseMixin
 
 
-class ExtendedNFA(AccessibilityMixin, ExecutionMixin, DeterminizationMixin, ExportMixin, NFA):
+class ExtendedNFA(AccessibilityMixin, ExecutionMixin, DeterminizationMixin, ExportMixin, ReverseMixin, NFA):
     """NFA d'automata-lib enrichi avec nos méthodes."""
 
     def _restrict(self, keep):
