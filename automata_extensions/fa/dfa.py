@@ -1,8 +1,24 @@
 from automata.fa.dfa import DFA
-from .mixins.completion import CompletionMixin
 
+from .mixins.accessibility import AccessibilityMixin
+from .mixins.completion import CompletionMixin
 from .mixins.execution import ExecutionMixin
 
 
-class ExtendedDFA(CompletionMixin, ExecutionMixin, DFA):
+class ExtendedDFA(AccessibilityMixin, CompletionMixin, ExecutionMixin, DFA):
     """DFA d'automata-lib enrichi avec nos méthodes."""
+
+    def _restrict(self, keep):
+        """Sous-automate limité aux états de keep."""
+        transitions = {
+            p: {a: q for a, q in self.transitions.get(p, {}).items() if q in keep}
+            for p in keep
+        }
+        return self.__class__(
+            states=keep,
+            input_symbols=self.input_symbols,
+            transitions=transitions,
+            initial_state=self.initial_state,
+            final_states=self.final_states & keep,
+            allow_partial=True,
+        )

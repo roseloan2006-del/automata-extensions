@@ -1,7 +1,22 @@
 from automata.fa.nfa import NFA
 
+from .mixins.accessibility import AccessibilityMixin
 from .mixins.execution import ExecutionMixin
 
 
-class ExtendedNFA(ExecutionMixin, NFA):
+class ExtendedNFA(AccessibilityMixin, ExecutionMixin, NFA):
     """NFA d'automata-lib enrichi avec nos méthodes."""
+
+    def _restrict(self, keep):
+        """Sous-automate limité aux états de keep."""
+        transitions = {
+            p: {a: set(qs) & keep for a, qs in self.transitions.get(p, {}).items()}
+            for p in keep
+        }
+        return self.__class__(
+            states=keep,
+            input_symbols=self.input_symbols,
+            transitions=transitions,
+            initial_state=self.initial_state,
+            final_states=self.final_states & keep,
+        )
