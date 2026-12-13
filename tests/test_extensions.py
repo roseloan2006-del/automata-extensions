@@ -90,3 +90,13 @@ def test_prefix_and_quotients(dfa):
     for word in WORDS:
         assert dfa.quotient_left("a").accepts_input(word) == dfa.accepts_input("a" + word)
         assert dfa.quotient_right("b").accepts_input(word) == dfa.accepts_input(word + "b")
+
+@pytest.mark.parametrize("regex", ["ab", "(a|b)*a", "a*b*", "(ab|b)*", "(a|b)*abb"])
+def test_arden(regex):
+    letters = {"a", "b"}
+    original = ExtendedNFA.from_regex(regex, input_symbols=letters).determinize()
+    for automaton in (original, original.minimized()):
+        result = ExtendedNFA.from_regex(
+            automaton.to_regex_arden(), input_symbols=letters
+        )
+        assert original.is_equivalent(result.determinize())

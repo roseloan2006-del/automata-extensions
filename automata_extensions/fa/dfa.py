@@ -8,9 +8,10 @@ from .mixins.comparison import ComparisonMixin
 from .mixins.export import ExportMixin
 from .mixins.language import LanguageMixin
 from .mixins.reverse import ReverseMixin
+from .mixins.arden import ArdenMixin
 
 
-class ExtendedDFA(AccessibilityMixin, CompletionMixin, ExecutionMixin, MinimizationMixin, ComparisonMixin, ExportMixin, LanguageMixin, ReverseMixin, DFA):
+class ExtendedDFA(AccessibilityMixin, CompletionMixin, ExecutionMixin, MinimizationMixin, ComparisonMixin, ExportMixin, LanguageMixin, ReverseMixin, ArdenMixin, DFA):
     """DFA d'automata-lib enrichi avec nos méthodes."""
 
     def _restrict(self, keep):
