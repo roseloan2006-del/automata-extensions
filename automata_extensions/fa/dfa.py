@@ -11,6 +11,7 @@ from .mixins.completion import CompletionMixin
 from .mixins.equivalence import EquivalenceMixin
 from .mixins.language import LanguageMixin
 from .mixins.minimization import MinimizationMixin
+from .mixins.operations import OperationsMixin
 
 
 class ExtendedDFA(
@@ -19,6 +20,7 @@ class ExtendedDFA(
     EquivalenceMixin,
     LanguageMixin,
     MinimizationMixin,
+    OperationsMixin,
     ExtendedFA,
     DFA,
 ):

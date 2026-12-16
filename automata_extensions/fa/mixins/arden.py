@@ -1,9 +1,32 @@
-END = object()  # terme constant d'une équation
+"""Conversion d'un automate en expression régulière (lemme d'Arden)."""
+
+from __future__ import annotations
+
+from .._types import State
+
+END = object()
 EPSILON = "()"
 
 
-def union(a, b):
-    """a ou b ; None représente le langage vide."""
+def union(a: str | None, b: str | None) -> str | None:
+    """
+    Fait l'union de deux expressions, None étant le langage vide.
+
+    Parameters
+    ----------
+    a, b : str or None
+        Les deux expressions.
+
+    Returns
+    -------
+    str or None
+        L'expression « a|b », simplifiée si l'une est vide ou si elles
+        sont égales.
+
+    Complexity
+    ----------
+    O(|a| + |b|)
+    """
     if a is None:
         return b
     if b is None or a == b:
@@ -11,8 +34,25 @@ def union(a, b):
     return f"{a}|{b}"
 
 
-def concat(a, b):
-    """a suivi de b."""
+def concat(a: str | None, b: str | None) -> str | None:
+    """
+    Concatène deux expressions, None étant le langage vide.
+
+    Parameters
+    ----------
+    a, b : str or None
+        Les deux expressions. « () » désigne le mot vide.
+
+    Returns
+    -------
+    str or None
+        L'expression « ab », avec des parenthèses autour des unions et sans
+        « () » inutile. None si l'une des deux est vide.
+
+    Complexity
+    ----------
+    O(|a| + |b|)
+    """
     if a is None or b is None:
         return None
     if a == EPSILON:
@@ -24,39 +64,96 @@ def concat(a, b):
     return a + b
 
 
-def star(a):
-    """Étoile de a."""
+def star(a: str | None) -> str:
+    """
+    Met une expression sous une étoile de Kleene.
+
+    Parameters
+    ----------
+    a : str or None
+        L'expression, None étant le langage vide.
+
+    Returns
+    -------
+    str
+        « a* » (entre parenthèses si a a plus d'une lettre). Le résultat
+        est « () » si a est vide ou égal à « () ».
+
+    Complexity
+    ----------
+    O(|a|)
+    """
     if a is None or a == EPSILON:
         return EPSILON
     return f"{a}*" if len(a) == 1 else f"({a})*"
 
 
 class ArdenMixin:
-    """Conversion en expression régulière par le lemme d'Arden."""
+    """Calcul d'une expression régulière équivalente à l'automate."""
 
-    def to_regex_arden(self):
-        """Expression régulière du langage, ou None s'il est vide."""
-        # Une équation par état : X_p = a.X_q | ... (| ε si p est final)
-        equations = {state: {} for state in self.states}
+    def to_regex_arden(self) -> str | None:
+        """
+        Calcule une expression régulière du langage (lemme d'Arden).
+
+        Chaque état q devient l'équation « L(q) = Σ a·L(q') + ε » (le ε
+        seulement si q est final). On élimine les états un par un : une
+        équation « X = A·X + B » se résout en « X = A*·B ». L'état
+        initial est éliminé en dernier, et son équation donne l'expression.
+
+        Le mot vide s'écrit « () », comme dans automata-lib.
+
+        Returns
+        -------
+        str or None
+            L'expression, ou None si le langage est vide.
+
+        Complexity
+        ----------
+        O(|Q|³) opérations sur des expressions, dont la taille peut
+        croître vite (jusqu'à exponentiellement dans le pire cas).
+
+        References
+        ----------
+        Arden, D. N. Delayed-logic and finite-state machines (1961).
+        """
+        equations: dict[State, dict[object, str | None]] = {
+            state: {} for state in self.states
+        }
         for state in self.final_states:
             equations[state][END] = EPSILON
         for p, q, symbol in sorted(self.iter_transitions(), key=str):
             old = equations[p].get(q)
             equations[p][q] = union(old, symbol or EPSILON)
-
         start = self.initial_state
         others = sorted(self.states - {start}, key=str)
         for state in others + [start]:
-            # Lemme d'Arden : X = A.X | B  donne  X = A*B
             loop = star(equations[state].pop(state, None))
             equations[state] = {
-                key: concat(loop, value) for key, value in equations[state].items()
+                key: concat(loop, value)
+                for key, value in equations[state].items()
             }
-            # On remplace X dans les autres équations
             for other, row in equations.items():
                 if other != state and state in row:
                     factor = row.pop(state)
                     for key, value in equations[state].items():
                         row[key] = union(row.get(key), concat(factor, value))
-
         return equations[start].get(END)
+
+    def to_regex(self) -> str:
+        """
+        Donne une expression régulière du langage, lisible par `parse`.
+
+        C'est `to_regex_arden`, avec « ∅ » pour le langage vide.
+
+        Returns
+        -------
+        str
+            L'expression régulière (« () » pour le mot vide, « ∅ » pour
+            le langage vide).
+
+        Complexity
+        ----------
+        O(|Q|³) opérations sur des expressions.
+        """
+        result = self.to_regex_arden()
+        return "∅" if result is None else result

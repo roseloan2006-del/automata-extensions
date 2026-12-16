@@ -11,6 +11,9 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = ["automata-lib==9.2.0"]
 
+[project.optional-dependencies]
+dev = ["pytest", "pycodestyle", "pyflakes"]
+
 [tool.setuptools.packages.find]
 include = ["automata_extensions*"]
 
