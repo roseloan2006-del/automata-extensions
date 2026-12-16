@@ -116,3 +116,57 @@ def test_grammar(dfa, nfa):
 def test_grammar_not_regular():
     with pytest.raises(ValueError):
         ExtendedNFA.from_grammar("S -> a S b | ε")
+
+
+def test_equivalent_states():
+    dfa = ExtendedDFA(
+        states={"1", "2", "3", "4"},
+        input_symbols={"a", "b"},
+        transitions={
+            "1": {"a": "2", "b": "1"},
+            "2": {"a": "2", "b": "3"},
+            "3": {"a": "4", "b": "3"},
+            "4": {"a": "4", "b": "3"},
+        },
+        initial_state="1",
+        final_states={"3", "4"},
+    )
+    classes = [sorted(c) for c in dfa.equivalence_classes()]
+    assert classes == [["1"], ["2"], ["3", "4"]]
+    assert dfa.are_equivalent_states("3", "4")
+    assert not dfa.are_equivalent_states("1", "2")
+    assert dfa.states_distinguishing_word("1", "2") == "b"
+
+
+def test_graph():
+    dfa = ExtendedDFA(
+        states={"0", "1", "2", "3"},
+        input_symbols={"a", "b"},
+        transitions={
+            "0": {"a": "1", "b": "0"},
+            "1": {"a": "2", "b": "0"},
+            "2": {"a": "2", "b": "3"},
+            "3": {"a": "3", "b": "3"},
+        },
+        initial_state="0",
+        final_states={"3"},
+    )
+    assert dfa.bfs_order() == ["0", "1", "2", "3"]
+    assert dfa.successors("2") == {"2", "3"}
+    assert dfa.predecessors("2") == {"1", "2"}
+    components = [sorted(c) for c in dfa.strongly_connected_components()]
+    assert components == [["0", "1"], ["2"], ["3"]]
+    assert dfa.shortest_word() == "aab"
+    assert dfa.is_infinite()
+
+
+def test_epsilon_cycle_is_finite():
+    nfa = ExtendedNFA(
+        states={"x", "y"},
+        input_symbols={"a"},
+        transitions={"x": {"": {"y"}}, "y": {"": {"x"}}},
+        initial_state="x",
+        final_states={"y"},
+    )
+    assert nfa.shortest_word() == ""
+    assert not nfa.is_infinite()

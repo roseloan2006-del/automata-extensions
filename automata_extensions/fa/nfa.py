@@ -8,9 +8,10 @@ from .mixins.reverse import ReverseMixin
 from .mixins.arden import ArdenMixin
 from .mixins.grammar import GrammarExportMixin
 from .mixins.grammar import GrammarImportMixin
+from .mixins.graph import GraphMixin
 
 
-class ExtendedNFA(AccessibilityMixin, ExecutionMixin, DeterminizationMixin, ExportMixin, ReverseMixin, ArdenMixin, GrammarExportMixin, GrammarImportMixin, NFA):
+class ExtendedNFA(AccessibilityMixin, ExecutionMixin, DeterminizationMixin, ExportMixin, ReverseMixin, ArdenMixin, GrammarExportMixin, GrammarImportMixin, GraphMixin, NFA):
     """NFA d'automata-lib enrichi avec nos méthodes."""
 
     def _restrict(self, keep):
