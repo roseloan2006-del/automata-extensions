@@ -1,318 +1,2557 @@
-# Documentation de automata-extensions
+# automata-extensions — Documentation
 
-Les exemples se lancent depuis la racine du projet et utilisent `exemples.py` :
-- `dfa` accepte uniquement « ab » ; son état `x` est inatteignable.
-- `nfa` accepte les mots finissant par « a » et contient une ε-transition.
+Extension de la bibliothèque [automata-lib](https://github.com/caleb531/automata) (version 9.2.0), réalisée pour le projet INF352 « Automates et langages ». Elle ajoute aux automates finis (`DFA` et `NFA`) les algorithmes classiques du cours — accessibilité, minimisation, déterminisation, comparaison de langages, expressions régulières, grammaires, dessin — **sans modifier une seule ligne d'automata-lib**.
 
-## Classes
+Ce document décrit chaque fonction avec sa complexité et un exemple minimal dont la sortie a été obtenue en exécutant le code.
 
-### ExtendedDFA
-Automate déterministe d'automata-lib, avec les méthodes ci-dessous.
-```python
-from exemples import dfa
-print(type(dfa).__name__)  # ExtendedDFA
+**Sommaire**
+
+1. Installation
+2. Principes de conception
+3. Architecture
+4. Automates d'exemple
+5. Référence des fonctions
+6. Ce que fournit déjà automata-lib
+7. Tableau des complexités
+8. Tests et qualité
+
+# 1. Installation
+
+Python 3.10 ou plus récent est nécessaire.
+
+```bash
+git clone <adresse du dépôt>
+cd automata-extensions
+pip install -e .          # utilisation
+pip install -e ".[dev]"   # développement : ajoute pytest, pycodestyle, pyflakes
 ```
 
-### ExtendedNFA
-Automate non déterministe d'automata-lib, avec les méthodes ci-dessous.
+La commande `pip install -e .` installe aussi `automata-lib==9.2.0`. Pour les dessins en PNG, SVG ou PDF, il faut en plus installer [Graphviz](https://graphviz.org/download/) et vérifier que la commande `dot` est dans le `PATH`. Sans Graphviz, `save_image` écrit quand même le fichier `.dot`. Pour compiler les fichiers TikZ, il faut une distribution LaTeX (MiKTeX, TeX Live).
+
 ```python
-from exemples import nfa
-print(type(nfa).__name__)  # ExtendedNFA
+from automata_extensions.fa import ExtendedDFA, ExtendedNFA
 ```
 
-## Exécution (DFA et NFA)
+`ExtendedDFA` et `ExtendedNFA` se construisent **exactement comme** `DFA` et `NFA` d'automata-lib (mêmes arguments), et gardent toutes leurs méthodes.
 
-### trace(word)
-Liste des états traversés. Temps linéaire en la longueur du mot pour un DFA.
-```python
-from exemples import dfa
-print(dfa.trace("ab"))  # ['0', '1', '2']
-```
+# 2. Principes de conception
 
-### print_trace(word)
-Affiche chaque étape et le verdict.
-```python
-from exemples import nfa
-nfa.print_trace("ba")
-```
+- **Aucune modification d'automata-lib** : on hérite de ses classes, on ne les modifie pas.
+- **Automates immuables** : aucune méthode ne modifie l'automate sur lequel elle est appelée. Chaque méthode qui transforme un automate (`complete`, `minimized`, `trim`...) **renvoie un nouvel automate**.
+- **Typage** : toutes les méthodes sont annotées (`typing`), et les ensembles renvoyés sont des `frozenset`.
+- **Docstrings** : chaque fonction a une docstring au format numpy (Parameters, Returns, Raises, Complexity), qui est la source de ce document.
+- **PEP 8** : le code est vérifié avec `pycodestyle` et `pyflakes`.
+- **Un fichier par thème** : chaque famille d'algorithmes est un *mixin* dans `automata_extensions/fa/mixins/`, avec son fichier de tests dans `tests/`.
 
-## Complétion (DFA)
-Pour n états et k lettres, ces opérations sont en O(n·k).
+# 3. Architecture
 
-### is_complete()
-Vrai si chaque état a une transition pour chaque lettre.
-```python
-from exemples import dfa
-print(dfa.is_complete())  # False
-```
+Chaque famille d'algorithmes est un *mixin* : une petite classe qui ne contient que des méthodes. `ExtendedFA` regroupe ceux qui fonctionnent sur tous les automates ; `ExtendedDFA` et `ExtendedNFA` ajoutent ceux qui dépendent du déterminisme ou des ε-transitions.
 
-### complete(sink="puits")
-Ajoute les transitions manquantes vers un état puits.
-```python
-from exemples import dfa
-print(dfa.complete().is_complete())  # True
-```
+![Hiérarchie des classes](docs/images/architecture.png)
 
-### complemented()
-Complète, puis échange états finaux et non finaux.
-```python
-from exemples import dfa
-print(dfa.complemented().accepts_input("ab"))  # False
-```
+*Les cases grises sont les classes d'automata-lib, inchangées.*
 
-## Accessibilité (DFA et NFA)
-Parcours du graphe avec une pile, en O(n·m) pour n états et m transitions.
+| Fichier | Contenu |
+|---|---|
+| `fa/mixins/execution.py` | `trace`, `print_trace` |
+| `fa/mixins/completion.py` | `is_complete`, `complete`, `complemented` |
+| `fa/mixins/accessibility.py` | accessibilité, coaccessibilité, émondage |
+| `fa/mixins/determinization.py` | ε-fermeture, `determinize`, `without_epsilon` |
+| `fa/mixins/minimization.py` | `minimized`, `is_minimal`, `brzozowski_minimized` |
+| `fa/mixins/equivalence.py` | classes d'états équivalents |
+| `fa/mixins/comparison.py` | équivalence, inclusion, disjonction, isomorphisme |
+| `fa/mixins/graph.py` | parcours, cycles, composantes connexes, mots courts |
+| `fa/mixins/language.py` | préfixe-clos, quotients |
+| `fa/mixins/operations.py` | concaténation, étoile, miroir déterminisé |
+| `fa/mixins/reverse.py` | `mirror` |
+| `fa/mixins/arden.py` | automate → expression régulière |
+| `fa/mixins/grammar.py` | automate ↔ grammaire régulière |
+| `fa/mixins/export.py` | DOT, PNG, SVG, PDF, TikZ |
+| `regex.py` | expressions régulières, dérivées de Brzozowski |
 
-### accessible_states()
-États atteignables depuis l'état initial.
-```python
-from exemples import dfa
-print(sorted(dfa.accessible_states()))  # ['0', '1', '2']
-```
+# 4. Automates d'exemple
 
-### coaccessible_states()
-États menant à un état final (parcours à l'envers).
-```python
-from exemples import dfa
-print(sorted(dfa.coaccessible_states()))  # ['0', '1', '2', 'x']
-```
+Tous les exemples de la section 5 utilisent les six automates ci-dessous. **Copiez ce bloc une fois**, puis chaque exemple peut être exécuté à la suite.
 
-### useful_states()
-Intersection des deux ensembles précédents.
-```python
-from exemples import dfa
-print(sorted(dfa.useful_states()))  # ['0', '1', '2']
-```
 
-### trim()
-Supprime les états inutiles (l'état initial est toujours gardé).
-```python
-from exemples import dfa
-print(sorted(dfa.trim().states))  # ['0', '1', '2']
-```
-
-## Transformations
-
-### determinize() (NFA)
-Construction des sous-ensembles (d'automata-lib). Jusqu'à 2^n états.
-```python
-from exemples import nfa
-print(len(nfa.determinize().states))  # 3
-```
-
-### without_epsilon() (NFA)
-Remplace les ε-transitions par des transitions directes, en temps polynomial.
-```python
-from exemples import nfa
-print(nfa.without_epsilon().accepts_input("ba"))  # True
-```
-
-### minimized() (DFA)
-Automate minimal, calculé par automata-lib.
-```python
-from exemples import nfa
-print(len(nfa.determinize().minimized().states))  # 2
-```
-
-### is_minimal() (DFA)
-Vrai si le nombre d'états est déjà minimal.
-```python
-from exemples import nfa
-print(nfa.determinize().minimized().is_minimal())  # True
-```
-
-## Comparaison (DFA)
-Parcours des couples d'états, en O(n1·n2·k). Les alphabets doivent être identiques.
-
-### distinguishing_word(other)
-Plus court mot accepté par un seul des deux automates, sinon None.
-```python
-from exemples import dfa
-print(dfa.distinguishing_word(dfa.complemented()) == "")  # True (mot vide)
-```
-
-### is_equivalent(other)
-```python
-from exemples import dfa
-print(dfa.is_equivalent(dfa.complete()))  # True
-```
-
-### is_included_in(other)
-```python
-from exemples import dfa
-print(dfa.is_included_in(dfa))  # True
-```
-
-## Export (DFA et NFA)
-
-### to_dot()
-Description Graphviz de l'automate.
-```python
-from exemples import nfa
-print(nfa.to_dot())
-```
-
-### save_image(name, fmt="png")
-Écrit le fichier DOT, puis l'image si Graphviz est installé.
-```python
-from exemples import dfa
-print(dfa.save_image("mon_dfa"))  # mon_dfa.png avec Graphviz
-```
-
-## Opérations sur le langage
-
-### mirror() (DFA et NFA)
-NFA des mots lus à l'envers.
-```python
-from exemples import dfa
-print(dfa.mirror().accepts_input("ba"))  # True
-```
-
-### is_prefix_closed() (DFA)
-```python
-from exemples import dfa
-print(dfa.is_prefix_closed())  # False
-```
-
-### quotient_left(word) (DFA)
-```python
-from exemples import dfa
-print(dfa.quotient_left("a").accepts_input("b"))  # True
-```
-
-### quotient_right(word) (DFA)
-```python
-from exemples import dfa
-print(dfa.quotient_right("b").accepts_input("a"))  # True
-```
-
-### to_regex_arden() (DFA et NFA)
-Expression régulière par le lemme d'Arden, non simplifiée (sa taille peut croître exponentiellement). Les lettres ne doivent pas être des symboles d'expression régulière.
-```python
-from exemples import dfa
-print(dfa.to_regex_arden())  # ab
-```
-
-## Grammaires régulières
-
-### to_grammar() (DFA et NFA)
-Grammaire linéaire à droite de l'automate émondé.
-```python
-from exemples import dfa
-print(dfa.to_grammar())
-```
-
-### from_grammar(text, input_symbols=None) (NFA)
-NFA construit depuis une grammaire. Symboles séparés par des espaces.
-```python
-from automata_extensions.fa.nfa import ExtendedNFA
-print(ExtendedNFA.from_grammar("S -> a S | b").accepts_input("aab"))  # True
-```
-
-## États équivalents (DFA)
-Deux états sont équivalents s'ils acceptent les mêmes mots. Partition de Moore, en O(n²·k) au pire pour n états et k lettres. Un automate incomplet est d'abord complété.
-
-### equivalence_classes()
-Liste des classes d'états équivalents.
-```python
-from exemples import td6
-print([sorted(c) for c in td6.equivalence_classes()])  # [['1'], ['2'], ['3', '4']]
-```
-
-### are_equivalent_states(p, q)
-```python
-from exemples import td6
-print(td6.are_equivalent_states("3", "4"))  # True
-```
-
-### states_distinguishing_word(p, q)
-Plus court mot accepté depuis un seul des deux états, sinon None.
-```python
-from exemples import td6
-print(td6.states_distinguishing_word("1", "2"))  # b
-```
-
-## Graphe (DFA et NFA)
-Les parcours et les composantes sont en O(n + m) pour n états et m transitions.
-
-### successors(state) et predecessors(state)
-États atteints en une transition, et états qui y mènent.
-```python
-from exemples import td6
-print(sorted(td6.successors("2")))    # ['2', '3']
-print(sorted(td6.predecessors("2")))  # ['1', '2']
-```
-
-### bfs_order() et dfs_order()
-États accessibles, en parcours en largeur et en profondeur.
-```python
-from exemples import td6
-print(td6.bfs_order())  # ['1', '2', '3', '4']
-print(td6.dfs_order())  # ['1', '2', '3', '4']
-```
-
-### strongly_connected_components()
-Groupes d'états qui s'atteignent tous mutuellement (algorithme de Kosaraju).
-```python
-from exemples import td6
-print([sorted(c) for c in td6.strongly_connected_components()])
-# [['1'], ['2'], ['3', '4']]
-```
-
-### is_infinite()
-Vrai si le langage est infini : un état utile doit être sur un cycle qui lit au moins une lettre. Un cycle d'ε-transitions seules ne compte pas. Complexité O(n·m).
-```python
-from exemples import td6
-print(td6.is_infinite())  # True
-```
-
-### shortest_word()
-Plus court mot accepté, ou None si le langage est vide. Les ε ne comptent pas dans la longueur.
-```python
-from exemples import nfa
-print(nfa.shortest_word())  # a
-```
-
-## Expressions régulières par dérivées (module regex)
-La dérivée d'une expression par une lettre `a` décrit ce qu'il reste à lire après `a`. Syntaxe : lettres, `|`, `*`, parenthèses, `ε` ou `()` pour le mot vide, `∅` pour le langage vide. Les opérateurs `+`, `?`, `.`, `[]`, `{}` et `\` ne sont pas pris en charge. Les expressions sont simplifiées à chaque étape. Le nombre de dérivées est fini, mais peut être exponentiel dans la taille de l'expression.
-
-### parse(texte)
-Lit une expression. Lève `ValueError` si la syntaxe est incorrecte.
-```python
+```{.python .long}
+from automata_extensions.fa import ExtendedDFA, ExtendedNFA
 from automata_extensions.regex import parse
-print(parse("a|a"), parse("a∅"), parse("(a*)*"))  # a ∅ a*
+
+# DFA complet : mots avec un nombre pair de « a »
+pair = ExtendedDFA(
+    states={"pair", "impair"},
+    input_symbols={"a", "b"},
+    transitions={
+        "pair": {"a": "impair", "b": "pair"},
+        "impair": {"a": "pair", "b": "impair"},
+    },
+    initial_state="pair",
+    final_states={"pair"},
+)
+
+# DFA incomplet : accepte seulement « ab »
+ab = ExtendedDFA(
+    states={"0", "1", "2"},
+    input_symbols={"a", "b"},
+    transitions={"0": {"a": "1"}, "1": {"b": "2"}, "2": {}},
+    initial_state="0",
+    final_states={"2"},
+    allow_partial=True,
+)
+
+# DFA avec un état inaccessible (isole) et un puits (mort)
+sale = ExtendedDFA(
+    states={"0", "1", "mort", "isole"},
+    input_symbols={"a", "b"},
+    transitions={
+        "0": {"a": "1", "b": "mort"},
+        "1": {"a": "1", "b": "1"},
+        "mort": {"a": "mort", "b": "mort"},
+        "isole": {"a": "1", "b": "1"},
+    },
+    initial_state="0",
+    final_states={"1"},
+)
+
+# DFA non minimal : les états 1 et 2 sont équivalents
+redondant = ExtendedDFA(
+    states={"0", "1", "2", "3"},
+    input_symbols={"a", "b"},
+    transitions={
+        "0": {"a": "1", "b": "2"},
+        "1": {"a": "3", "b": "3"},
+        "2": {"a": "3", "b": "3"},
+        "3": {"a": "3", "b": "3"},
+    },
+    initial_state="0",
+    final_states={"1", "2"},
+)
+
+# NFA avec ε-transition : mots qui finissent par « a »
+nfa_eps = ExtendedNFA(
+    states={"i", "p", "q"},
+    input_symbols={"a", "b"},
+    transitions={"i": {"": {"p"}}, "p": {"a": {"p", "q"}, "b": {"p"}}},
+    initial_state="i",
+    final_states={"q"},
+)
+
+# DFA du langage « a* puis b* » (trois composantes connexes)
+a_puis_b = ExtendedDFA(
+    states={"A", "B", "C"},
+    input_symbols={"a", "b"},
+    transitions={
+        "A": {"a": "A", "b": "B"},
+        "B": {"a": "C", "b": "B"},
+        "C": {"a": "C", "b": "C"},
+    },
+    initial_state="A",
+    final_states={"A", "B"},
+)
 ```
 
-### nullable()
-Vrai si le mot vide est accepté.
+Les six automates (les états finaux sont en double cercle) :
+
+| `pair` | `ab` |
+|---|---|
+| ![pair](docs/images/exemple_pair.png) | ![ab](docs/images/exemple_ab.png) |
+| Nombre pair de « a » (DFA complet) | Accepte seulement « ab » (DFA incomplet) |
+
+| `sale` | `redondant` |
+|---|---|
+| ![sale](docs/images/exemple_sale.png) | ![redondant](docs/images/exemple_redondant.png) |
+| « isole » est inaccessible, « mort » est un puits | Les états 1 et 2 sont équivalents |
+
+| `nfa_eps` | `a_puis_b` |
+|---|---|
+| ![nfa_eps](docs/images/exemple_nfa_eps.png) | ![a_puis_b](docs/images/exemple_a_puis_b.png) |
+| Mots qui finissent par « a » (avec une ε-transition) | Langage a\*b\* : trois composantes connexes |
+
+
+# 5. Référence des fonctions
+
+Pour chaque fonction : sa signature, la description, ses paramètres, sa complexité, puis un exemple **exécuté**. La sortie affichée est la sortie réelle du code (les ensembles sont triés avec `sorted` pour que l'affichage soit toujours le même).
+
+## 5.1 Exécution d'un mot
+
+#### `trace`
+
+`trace(word)` — disponible sur : DFA, NFA
+
+Calcule les états traversés en lisant un mot.
+
+**Paramètres**
+
+- `word` *(str)* : Le mot à lire.
+
+**Valeur renvoyée**
+
+- `list` : Les états visités, en commençant par l'état initial. Pour un NFA, chaque élément est un ensemble d'états. La liste s'arrête à la dernière étape possible si le mot est refusé avant sa fin.
+
+**Complexité** : O(|w|) pour un DFA, O(|w| · |Q|²) pour un NFA.
+
+**Exemple**
+
 ```python
-from automata_extensions.regex import parse
-print(parse("(a|b)*a").nullable())  # False
+print(ab.trace("ab"))
+print(ab.trace("b"))   # s'arrête : pas de transition
 ```
 
-### derivative(lettre) et derivative_word(mot)
-```python
-from automata_extensions.regex import parse
-print(parse("(a|b)*a").derivative("a"))         # (a|b)*a|ε
-print(parse("(a|b)*a").derivative_word("ba"))   # (a|b)*a|ε
+Résultat :
+
+```text
+['0', '1', '2']
+['0']
 ```
 
-### matches(mot)
+#### `print_trace`
+
+`print_trace(word)` — disponible sur : DFA, NFA
+
+Affiche chaque étape de la lecture d'un mot, puis le verdict.
+
+**Paramètres**
+
+- `word` *(str)* : Le mot à lire.
+
+**Complexité** : Celle de `trace`.
+
+**Exemple**
+
 ```python
-from automata_extensions.regex import parse
-print(parse("(a|b)*a").matches("bba"))  # True
+pair.print_trace("aab")
 ```
 
-### trace(mot) et print_trace(mot)
-Dérivées successives, puis verdict.
-```python
-from automata_extensions.regex import parse
-parse("(a|b)*a").print_trace("ba")
+Résultat :
+
+```text
+départ : pair
+lit a -> impair
+lit a -> pair
+lit b -> pair
+accepté
 ```
 
-### to_dfa(input_symbols=None)
-DFA dont les états sont les dérivées. Renvoie un `ExtendedDFA` : toutes les autres méthodes s'y appliquent. L'alphabet par défaut est celui de l'expression.
+## 5.2 Complétion et complément
+
+#### `is_complete`
+
+`is_complete()` — disponible sur : DFA
+
+Teste si chaque état a une transition pour chaque lettre.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si l'automate est complet.
+
+**Complexité** : O(|Q| · |Σ|)
+
+**Exemple**
+
 ```python
-from automata_extensions.regex import parse
-print(len(parse("(a|b)*abb").to_dfa().states))  # 4
+print(pair.is_complete(), ab.is_complete())
 ```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `complete`
+
+`complete(sink='puits')` — disponible sur : DFA
+
+Complète l'automate avec un état puits si nécessaire.
+
+Les transitions manquantes mènent à un état non final dont on ne
+sort plus. Un automate déjà complet est renvoyé tel quel.
+
+**Paramètres**
+
+- `sink` *(str, optional)* : Nom de l'état puits ajouté.
+
+**Valeur renvoyée**
+
+- `DFA` : Un automate complet qui accepte les mêmes mots.
+
+**Erreurs**
+
+- `ValueError` : Si un état porte déjà le nom du puits.
+
+**Complexité** : O(|Q| · |Σ|)
+
+**Exemple**
+
+```python
+c = ab.complete()
+print(c.is_complete(), sorted(c.states))
+print(ab.is_complete())   # l'original est inchangé
+```
+
+Résultat :
+
+```text
+True ['0', '1', '2', 'puits']
+False
+```
+
+![`ab.complete()` : l'état « puits » a été ajouté](docs/images/complete_ab.png)
+
+*`ab.complete()` : l'état « puits » a été ajouté*
+
+#### `complemented`
+
+`complemented()` — disponible sur : DFA
+
+Construit l'automate du langage complémentaire.
+
+On complète d'abord l'automate, puis on échange états finaux et
+non finaux. Sans complétion, un mot bloqué faute de transition
+resterait refusé par les deux automates.
+
+**Valeur renvoyée**
+
+- `DFA` : Un automate qui accepte exactement les mots refusés.
+
+**Complexité** : O(|Q| · |Σ|)
+
+**Exemple**
+
+```python
+c = pair.complemented()
+print(pair.accepts_input("aa"), c.accepts_input("aa"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+![`pair.complemented()` : états finaux et non finaux échangés](docs/images/complemented_pair.png)
+
+*`pair.complemented()` : états finaux et non finaux échangés*
+
+## 5.3 Accessibilité et émondage
+
+#### `accessible_states`
+
+`accessible_states()` — disponible sur : DFA, NFA
+
+Calcule les états atteignables depuis l'état initial.
+
+**Valeur renvoyée**
+
+- `frozenset` : Les états accessibles.
+
+**Complexité** : O(|Q| + |E|), avec |E| le nombre de transitions.
+
+**Références** : Hopcroft, Motwani, Ullman. Introduction to Automata Theory.
+
+**Exemple**
+
+```python
+print(sorted(sale.accessible_states()))
+```
+
+Résultat :
+
+```text
+['0', '1', 'mort']
+```
+
+#### `is_accessible`
+
+`is_accessible(state)` — disponible sur : DFA, NFA
+
+Teste si un état est accessible.
+
+**Paramètres**
+
+- `state` *(State)* : L'état à tester.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si l'état est atteignable depuis l'état initial.
+
+**Erreurs**
+
+- `ValueError` : Si l'état n'appartient pas à l'automate.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sale.is_accessible("1"), sale.is_accessible("isole"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `reachable_from`
+
+`reachable_from(state)` — disponible sur : DFA, NFA
+
+Calcule les états atteignables depuis un état donné.
+
+**Paramètres**
+
+- `state` *(State)* : L'état de départ, qui fait partie du résultat.
+
+**Valeur renvoyée**
+
+- `frozenset` : Les états atteignables, par un parcours de graphe.
+
+**Erreurs**
+
+- `ValueError` : Si l'état n'appartient pas à l'automate.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sorted(sale.reachable_from("1")))
+```
+
+Résultat :
+
+```text
+['1']
+```
+
+#### `coaccessible_states`
+
+`coaccessible_states()` — disponible sur : DFA, NFA
+
+Calcule les états depuis lesquels on atteint un état final.
+
+On parcourt l'automate à l'envers, à partir des états finaux.
+
+**Valeur renvoyée**
+
+- `frozenset` : Les états coaccessibles.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sorted(sale.coaccessible_states()))
+```
+
+Résultat :
+
+```text
+['0', '1', 'isole']
+```
+
+#### `is_coaccessible`
+
+`is_coaccessible(state)` — disponible sur : DFA, NFA
+
+Teste si un état est coaccessible.
+
+**Paramètres**
+
+- `state` *(State)* : L'état à tester.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si un état final est atteignable depuis cet état.
+
+**Erreurs**
+
+- `ValueError` : Si l'état n'appartient pas à l'automate.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sale.is_coaccessible("0"), sale.is_coaccessible("mort"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `useful_states`
+
+`useful_states()` — disponible sur : DFA, NFA
+
+Calcule les états à la fois accessibles et coaccessibles.
+
+**Valeur renvoyée**
+
+- `frozenset` : Les états utiles.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sorted(sale.useful_states()))
+```
+
+Résultat :
+
+```text
+['0', '1']
+```
+
+#### `trim`
+
+`trim()` — disponible sur : DFA, NFA
+
+Émonde l'automate : supprime les états inutiles.
+
+L'état initial est toujours conservé, même si le langage est vide.
+Le langage reconnu ne change pas.
+
+**Valeur renvoyée**
+
+- `FA` : Un nouvel automate dont tous les états sont utiles.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+t = sale.trim()
+print(sorted(t.states))
+print(t.accepts_input("a"))
+```
+
+Résultat :
+
+```text
+['0', '1']
+True
+```
+
+![`sale.trim()` : « isole » et « mort » ont disparu](docs/images/trim_sale.png)
+
+*`sale.trim()` : « isole » et « mort » ont disparu*
+
+#### `is_trim`
+
+`is_trim()` — disponible sur : DFA, NFA
+
+Teste si l'automate est émondé.
+
+Un automate au langage vide est émondé s'il se réduit à son état
+initial, comme le résultat de `trim`.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si tous les états sont utiles.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sale.is_trim(), sale.trim().is_trim())
+```
+
+Résultat :
+
+```text
+False True
+```
+
+## 5.4 ε-transitions et déterminisation
+
+#### `epsilon_closure`
+
+`epsilon_closure(state)` — disponible sur : NFA
+
+Calcule l'ε-fermeture d'un état.
+
+**Paramètres**
+
+- `state` *(State)* : L'état de départ, qui fait partie du résultat.
+
+**Valeur renvoyée**
+
+- `frozenset` : Les états atteignables sans lire de lettre.
+
+**Erreurs**
+
+- `ValueError` : Si l'état n'appartient pas à l'automate.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sorted(nfa_eps.epsilon_closure("i")))
+```
+
+Résultat :
+
+```text
+['i', 'p']
+```
+
+#### `epsilon_closure_of_set`
+
+`epsilon_closure_of_set(states)` — disponible sur : NFA
+
+Calcule l'ε-fermeture d'un ensemble d'états.
+
+**Paramètres**
+
+- `states` *(iterable)* : Les états de départ, qui font partie du résultat.
+
+**Valeur renvoyée**
+
+- `frozenset` : Les états atteignables sans lire de lettre.
+
+**Erreurs**
+
+- `ValueError` : Si un état n'appartient pas à l'automate.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sorted(nfa_eps.epsilon_closure_of_set({"i", "q"})))
+```
+
+Résultat :
+
+```text
+['i', 'p', 'q']
+```
+
+#### `is_deterministic`
+
+`is_deterministic()` — disponible sur : DFA, NFA
+
+Teste si l'automate est déterministe.
+
+**Valeur renvoyée**
+
+- `bool` : Toujours vrai pour un DFA.
+
+**Complexité** : O(1)
+
+**Exemple**
+
+```python
+print(nfa_eps.is_deterministic(), pair.is_deterministic())
+```
+
+Résultat :
+
+```text
+False True
+```
+
+#### `determinize`
+
+`determinize()` — disponible sur : NFA
+
+Construit un DFA équivalent par la construction des sous-ensembles.
+
+Chaque état du DFA est un ensemble d'états du NFA. Cette méthode
+s'appuie sur l'algorithme d'automata-lib.
+
+**Valeur renvoyée**
+
+- `DFA` : Un DFA complet qui accepte les mêmes mots.
+
+**Complexité** : O(2^|Q| · |Σ|) au pire.
+
+**Exemple**
+
+```python
+d = nfa_eps.determinize()
+print(type(d).__name__, len(d.states))
+print(d.accepts_input("aba"), d.accepts_input("ab"))
+```
+
+Résultat :
+
+```text
+ExtendedDFA 3
+True False
+```
+
+![`nfa_eps.determinize()`](docs/images/determinize_nfa.png)
+
+*`nfa_eps.determinize()`*
+
+#### `without_epsilon`
+
+`without_epsilon()` — disponible sur : NFA
+
+Construit un NFA équivalent sans ε-transition.
+
+Pour chaque état, on ajoute directement les transitions que son
+ε-fermeture permettait. Un état devient final si sa fermeture
+contient un état final.
+
+**Valeur renvoyée**
+
+- `NFA` : Un NFA sans ε-transition qui accepte les mêmes mots.
+
+**Complexité** : O(|Q|³ · |Σ|)
+
+**Exemple**
+
+```python
+sans = nfa_eps.without_epsilon()
+print(any(row.get("") for row in sans.transitions.values()))
+print(sans.accepts_input("ba"), sans.accepts_input("ab"))
+```
+
+Résultat :
+
+```text
+False
+True False
+```
+
+![`nfa_eps.without_epsilon()` : plus d'ε-transition](docs/images/without_epsilon_nfa.png)
+
+*`nfa_eps.without_epsilon()` : plus d'ε-transition*
+
+## 5.5 Minimisation
+
+#### `minimized`
+
+`minimized()` — disponible sur : DFA
+
+Construit le DFA minimal du même langage.
+
+On complète l'automate, on ne garde que les états accessibles, puis
+on fusionne chaque classe d'états équivalents. Chaque classe est
+représentée par son plus petit état.
+
+**Valeur renvoyée**
+
+- `DFA` : Le DFA complet minimal, qui accepte les mêmes mots.
+
+**Complexité** : O(|Q|² · |Σ|)
+
+**Exemple**
+
+```python
+m = redondant.minimized()
+print(len(redondant.states), "->", len(m.states))
+print(m.is_minimal())
+```
+
+Résultat :
+
+```text
+4 -> 3
+True
+```
+
+![`redondant.minimized()` : les états 1 et 2 sont fusionnés](docs/images/minimized_redondant.png)
+
+*`redondant.minimized()` : les états 1 et 2 sont fusionnés*
+
+#### `is_minimal`
+
+`is_minimal()` — disponible sur : DFA
+
+Teste si l'automate est minimal.
+
+Un automate incomplet est d'abord complété : son état puits compte
+comme un état. Il est minimal si tous ses états sont accessibles
+et si chaque classe d'équivalence ne contient qu'un seul état.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si l'automate est minimal.
+
+**Complexité** : O(|Q|² · |Σ|)
+
+**Exemple**
+
+```python
+print(redondant.is_minimal(), redondant.minimized().is_minimal())
+```
+
+Résultat :
+
+```text
+False True
+```
+
+#### `brzozowski_minimized`
+
+`brzozowski_minimized()` — disponible sur : DFA
+
+Construit le DFA minimal par l'algorithme de Brzozowski.
+
+On renverse l'automate et on le déterminise, puis on recommence une
+seconde fois : le résultat est le DFA minimal complet. Les états du
+résultat sont numérotés "0", "1", ... dans l'ordre de découverte.
+
+**Valeur renvoyée**
+
+- `DFA` : Le DFA complet minimal, qui accepte les mêmes mots.
+
+**Complexité** : O(2^|Q| · |Σ|) au pire, à cause des deux déterminisations.
+
+**Références** : Brzozowski, J. A. Canonical regular expressions and minimal state graphs for definite events (1962).
+
+**Exemple**
+
+```python
+m = redondant.brzozowski_minimized()
+print(len(m.states), m.is_isomorphic_to(redondant.minimized()))
+```
+
+Résultat :
+
+```text
+3 True
+```
+
+## 5.6 États équivalents
+
+#### `equivalence_classes`
+
+`equivalence_classes()` — disponible sur : DFA
+
+Calcule les classes d'états équivalents (Myhill-Nerode).
+
+Deux états sont équivalents si, en lisant n'importe quel mot depuis
+l'un ou depuis l'autre, on obtient le même verdict. On part de deux
+blocs (états finaux et non finaux), puis on raffine : deux états
+d'un même bloc sont séparés dès qu'une lettre les envoie dans des
+blocs différents. On s'arrête quand plus rien ne change.
+
+Un automate incomplet est d'abord complété : l'état puits
+apparaît alors dans les classes.
+
+**Valeur renvoyée**
+
+- `list of frozenset` : Les classes, triées par leur plus petit état.
+
+**Complexité** : O(|Q|² · |Σ|) : au plus |Q| tours de raffinement.
+
+**Références** : Hopcroft, Motwani, Ullman. Introduction to Automata Theory.
+
+**Exemple**
+
+```python
+for classe in redondant.equivalence_classes():
+    print(sorted(classe))
+```
+
+Résultat :
+
+```text
+['0']
+['1', '2']
+['3']
+```
+
+#### `are_equivalent_states`
+
+`are_equivalent_states(p, q)` — disponible sur : DFA
+
+Teste si deux états acceptent les mêmes mots.
+
+**Paramètres**
+
+- `p, q` *(State)* : Les deux états à comparer.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si aucun mot ne les distingue.
+
+**Erreurs**
+
+- `ValueError` : Si un des états n'appartient pas à l'automate.
+
+**Complexité** : O(|Q|² · |Σ|)
+
+**Exemple**
+
+```python
+print(redondant.are_equivalent_states("1", "2"))
+print(redondant.are_equivalent_states("0", "1"))
+```
+
+Résultat :
+
+```text
+True
+False
+```
+
+#### `states_distinguishing_word`
+
+`states_distinguishing_word(p, q)` — disponible sur : DFA
+
+Cherche le plus court mot qui distingue deux états.
+
+**Paramètres**
+
+- `p, q` *(State)* : Les deux états à comparer.
+
+**Valeur renvoyée**
+
+- `str or None` : Un mot accepté depuis un seul des deux états, ou None si les états sont équivalents.
+
+**Erreurs**
+
+- `ValueError` : Si un des états n'appartient pas à l'automate.
+
+**Complexité** : O(|Q|² · |Σ|) : parcours en largeur des couples d'états.
+
+**Exemple**
+
+```python
+print(repr(redondant.states_distinguishing_word("1", "3")))   # mot vide
+print(redondant.states_distinguishing_word("1", "2"))
+```
+
+Résultat :
+
+```text
+''
+None
+```
+
+#### `distinguishable_pairs`
+
+`distinguishable_pairs()` — disponible sur : DFA
+
+Calcule les couples d'états distinguables.
+
+**Valeur renvoyée**
+
+- `frozenset of frozenset` : Chaque couple {p, q} est un ensemble de deux états qu'un mot au moins sépare, dans l'automate complété.
+
+**Complexité** : O(|Q|² · |Σ|)
+
+**Exemple**
+
+```python
+paires = redondant.distinguishable_pairs()
+print(len(paires))
+print(frozenset({"1", "2"}) in paires)
+```
+
+Résultat :
+
+```text
+5
+False
+```
+
+## 5.7 Comparaison de langages
+
+#### `distinguishing_word`
+
+`distinguishing_word(other)` — disponible sur : DFA
+
+Cherche le plus court mot accepté par un seul des deux automates.
+
+**Paramètres**
+
+- `other` *(DFA)* : L'autre automate, de même alphabet.
+
+**Valeur renvoyée**
+
+- `str or None` : Le mot, ou None si les deux langages sont égaux.
+
+**Erreurs**
+
+- `ValueError` : Si les alphabets sont différents.
+
+**Complexité** : O(|Q1| · |Q2| · |Σ|)
+
+**Exemple**
+
+```python
+print(repr(pair.distinguishing_word(pair.complemented())))
+print(pair.distinguishing_word(pair))
+```
+
+Résultat :
+
+```text
+''
+None
+```
+
+#### `is_equivalent`
+
+`is_equivalent(other)` — disponible sur : DFA
+
+Teste si deux automates acceptent les mêmes mots.
+
+**Paramètres**
+
+- `other` *(DFA)* : L'autre automate, de même alphabet.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si les langages sont égaux.
+
+**Complexité** : O(|Q1| · |Q2| · |Σ|)
+
+**Exemple**
+
+```python
+print(redondant.is_equivalent(redondant.minimized()))
+print(pair.is_equivalent(pair.complemented()))
+```
+
+Résultat :
+
+```text
+True
+False
+```
+
+#### `is_included_in`
+
+`is_included_in(other)` — disponible sur : DFA
+
+Teste si le langage de self est inclus dans celui de other.
+
+**Paramètres**
+
+- `other` *(DFA)* : L'autre automate, de même alphabet.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si tout mot accepté par self l'est aussi par other.
+
+**Complexité** : O(|Q1| · |Q2| · |Σ|)
+
+**Exemple**
+
+```python
+print(ab.is_included_in(a_puis_b))   # « ab » est dans a*b*
+print(a_puis_b.is_included_in(ab))
+```
+
+Résultat :
+
+```text
+True
+False
+```
+
+#### `is_disjoint_from`
+
+`is_disjoint_from(other)` — disponible sur : DFA
+
+Teste si les deux langages n'ont aucun mot en commun.
+
+**Paramètres**
+
+- `other` *(DFA)* : L'autre automate, de même alphabet.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si aucun mot n'est accepté par les deux automates.
+
+**Complexité** : O(|Q1| · |Q2| · |Σ|)
+
+**Exemple**
+
+```python
+print(pair.is_disjoint_from(pair.complemented()))
+print(pair.is_disjoint_from(pair))
+```
+
+Résultat :
+
+```text
+True
+False
+```
+
+#### `is_universal`
+
+`is_universal()` — disponible sur : DFA
+
+Teste si l'automate accepte tous les mots de l'alphabet.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si tous les états accessibles de l'automate complété sont finaux.
+
+**Complexité** : O(|Q| · |Σ|)
+
+**Exemple**
+
+```python
+print(pair.is_universal(), pair.union(pair.complemented()).is_universal())
+```
+
+Résultat :
+
+```text
+False True
+```
+
+#### `is_isomorphic_to`
+
+`is_isomorphic_to(other)` — disponible sur : DFA
+
+Teste si deux automates sont identiques au nom des états près.
+
+On lit les deux automates en parallèle depuis leurs états
+initiaux, en associant les états un à un. Seules les parties
+accessibles sont comparées.
+
+**Paramètres**
+
+- `other` *(DFA)* : L'autre automate.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai s'il existe une bijection des états accessibles qui respecte l'état initial, les états finaux et les transitions.
+
+**Complexité** : O(|Q| · |Σ|)
+
+**Exemple**
+
+```python
+copie = ExtendedDFA(
+    states={"x", "y"}, input_symbols={"a", "b"},
+    transitions={"x": {"a": "y", "b": "x"}, "y": {"a": "x", "b": "y"}},
+    initial_state="x", final_states={"x"},
+)
+print(pair.is_isomorphic_to(copie))   # mêmes états à un renommage près
+```
+
+Résultat :
+
+```text
+True
+```
+
+## 5.8 Graphe, parcours et cycles
+
+#### `successors`
+
+`successors(state)` — disponible sur : DFA, NFA
+
+Donne les états atteignables en une transition.
+
+**Paramètres**
+
+- `state` *(State)* : L'état de départ.
+
+**Valeur renvoyée**
+
+- `frozenset` : Les états q tels qu'une transition mène de state à q.
+
+**Erreurs**
+
+- `ValueError` : Si l'état n'appartient pas à l'automate.
+
+**Complexité** : O(|E|)
+
+**Exemple**
+
+```python
+print(sorted(a_puis_b.successors("A")))
+```
+
+Résultat :
+
+```text
+['A', 'B']
+```
+
+#### `predecessors`
+
+`predecessors(state)` — disponible sur : DFA, NFA
+
+Donne les états qui ont une transition vers state.
+
+**Paramètres**
+
+- `state` *(State)* : L'état d'arrivée.
+
+**Valeur renvoyée**
+
+- `frozenset` : Les états p tels qu'une transition mène de p à state.
+
+**Erreurs**
+
+- `ValueError` : Si l'état n'appartient pas à l'automate.
+
+**Complexité** : O(|E|)
+
+**Exemple**
+
+```python
+print(sorted(a_puis_b.predecessors("C")))
+```
+
+Résultat :
+
+```text
+['B', 'C']
+```
+
+#### `bfs_order`
+
+`bfs_order()` — disponible sur : DFA, NFA
+
+Liste les états accessibles dans l'ordre d'un parcours en largeur.
+
+Les transitions sont explorées par lettre croissante : le parcours
+est donc toujours le même pour un automate donné.
+
+**Valeur renvoyée**
+
+- `list` : Les états accessibles, de l'état initial vers les plus éloignés.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(a_puis_b.bfs_order())
+```
+
+Résultat :
+
+```text
+['A', 'B', 'C']
+```
+
+#### `dfs_order`
+
+`dfs_order()` — disponible sur : DFA, NFA
+
+Liste les états accessibles dans l'ordre d'un parcours en profondeur.
+
+Version avec une pile explicite : elle ne dépend pas de la limite
+de récursion de Python.
+
+**Valeur renvoyée**
+
+- `list` : Les états accessibles, dans l'ordre de première visite.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sale.dfs_order())
+```
+
+Résultat :
+
+```text
+['0', '1', 'mort']
+```
+
+#### `dfs_order_recursive`
+
+`dfs_order_recursive()` — disponible sur : DFA, NFA
+
+Liste les états accessibles par un parcours en profondeur récursif.
+
+Donne le même ordre que `dfs_order`. La récursion est limitée par
+la profondeur maximale de Python (environ 1000 états à la suite) :
+pour de très grands automates, préférer `dfs_order`.
+
+**Valeur renvoyée**
+
+- `list` : Les états accessibles, dans l'ordre de première visite.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(sale.dfs_order_recursive() == sale.dfs_order())
+```
+
+Résultat :
+
+```text
+True
+```
+
+#### `strongly_connected_components`
+
+`strongly_connected_components()` — disponible sur : DFA, NFA
+
+Calcule les composantes fortement connexes (algorithme de Kosaraju).
+
+Deux états sont dans la même composante s'ils sont atteignables
+l'un depuis l'autre. Tous les états sont comptés, accessibles ou
+non.
+
+**Valeur renvoyée**
+
+- `list of frozenset` : Les composantes, triées par leur plus petit état.
+
+**Complexité** : O(|Q| + |E|)
+
+**Références** : Sharir, M. A strong-connectivity algorithm and its applications in data flow analysis (1981).
+
+**Exemple**
+
+```python
+for c in a_puis_b.strongly_connected_components():
+    print(sorted(c))
+```
+
+Résultat :
+
+```text
+['A']
+['B']
+['C']
+```
+
+#### `has_cycle`
+
+`has_cycle()` — disponible sur : DFA, NFA
+
+Teste si le graphe de l'automate contient un cycle.
+
+Un cycle est un chemin non vide qui revient à son point de départ.
+Une boucle sur un seul état en est un. Tous les états sont
+considérés, accessibles ou non.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai s'il existe un cycle.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(pair.has_cycle(), ab.has_cycle())
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `has_cycle_from`
+
+`has_cycle_from(state)` — disponible sur : DFA, NFA
+
+Teste si un cycle est atteignable depuis un état.
+
+**Paramètres**
+
+- `state` *(State)* : L'état de départ, qui peut lui-même être sur le cycle.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si un cycle est accessible depuis state.
+
+**Erreurs**
+
+- `ValueError` : Si l'état n'appartient pas à l'automate.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(a_puis_b.has_cycle_from("B"), ab.has_cycle_from("2"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `is_empty`
+
+`is_empty()` — disponible sur : DFA, NFA
+
+Teste si le langage de l'automate est vide.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si aucun état final n'est accessible.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(ab.is_empty(), ab.sub_automaton({"0", "1"}).is_empty())
+```
+
+Résultat :
+
+```text
+False True
+```
+
+#### `is_infinite`
+
+`is_infinite()` — disponible sur : DFA, NFA
+
+Teste si le langage contient une infinité de mots.
+
+On ne garde que les états utiles (accessibles et coaccessibles).
+Le langage est infini si l'un d'eux est sur un cycle qui lit au
+moins une lettre : on peut alors répéter ce cycle sans fin.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si le langage est infini.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(pair.is_infinite(), ab.is_infinite())
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `is_finite`
+
+`is_finite()` — disponible sur : DFA, NFA
+
+Teste si le langage est fini (le langage vide est fini).
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si le langage contient un nombre fini de mots.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(ab.is_finite(), pair.is_finite())
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `shortest_word`
+
+`shortest_word()` — disponible sur : DFA, NFA
+
+Cherche le plus court mot accepté (DFA ou NFA).
+
+Parcours en largeur sur les états. Une ε-transition ne coûte rien :
+elle passe devant dans la file.
+
+**Valeur renvoyée**
+
+- `str or None` : Le plus court mot accepté, ou None si le langage est vide.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(repr(pair.shortest_word()))
+print(ab.shortest_word())
+print(ab.sub_automaton({"0", "1"}).shortest_word())
+```
+
+Résultat :
+
+```text
+''
+ab
+None
+```
+
+## 5.9 Propriétés du langage
+
+#### `is_prefix_closed`
+
+`is_prefix_closed()` — disponible sur : DFA
+
+Teste si le langage est clos par préfixe.
+
+Un langage est clos par préfixe si tout préfixe d'un mot du langage
+est aussi dans le langage. C'est le cas quand tous les états utiles
+(accessibles et coaccessibles) sont finaux.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si le langage est clos par préfixe.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(a_puis_b.is_prefix_closed(), ab.is_prefix_closed())
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `quotient_left`
+
+`quotient_left(word)` — disponible sur : DFA
+
+Construit le quotient à gauche : {v | word·v est dans le langage}.
+
+On lit word depuis l'état initial, puis on prend l'état atteint
+comme nouvel état initial.
+
+**Paramètres**
+
+- `word` *(str)* : Le mot à retirer au début.
+
+**Valeur renvoyée**
+
+- `DFA` : Un DFA complet du quotient.
+
+**Erreurs**
+
+- `ValueError` : Si word contient une lettre hors de l'alphabet.
+
+**Complexité** : O(|word| + |Q| · |Σ|)
+
+**Exemple**
+
+```python
+q = ab.quotient_left("a")   # mots v tels que « a·v » est accepté
+print(q.accepts_input("b"), q.accepts_input("ab"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `quotient_right`
+
+`quotient_right(word)` — disponible sur : DFA
+
+Construit le quotient à droite : {u | u·word est dans le langage}.
+
+Un état devient final si lire word depuis lui mène à un état final.
+
+**Paramètres**
+
+- `word` *(str)* : Le mot à retirer à la fin.
+
+**Valeur renvoyée**
+
+- `DFA` : Un DFA complet du quotient.
+
+**Erreurs**
+
+- `ValueError` : Si word contient une lettre hors de l'alphabet.
+
+**Complexité** : O(|Q| · |word| + |Q| · |Σ|)
+
+**Exemple**
+
+```python
+q = ab.quotient_right("b")   # mots u tels que « u·b » est accepté
+print(q.accepts_input("a"), q.accepts_input("ab"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+## 5.10 Opérations sur les langages
+
+#### `concatenate`
+
+`concatenate(other)` — disponible sur : DFA, NFA
+
+Construit un DFA du langage « L1·L2 ».
+
+**Paramètres**
+
+- `other` *(DFA)* : Le second automate, de même alphabet.
+
+**Valeur renvoyée**
+
+- `DFA` : Un DFA qui accepte les mots u·v avec u dans L1 et v dans L2.
+
+**Erreurs**
+
+- `ValueError` : Si les alphabets sont différents.
+
+**Complexité** : O(2^(|Q1| + |Q2|)) au pire, à cause de la déterminisation.
+
+**Exemple**
+
+```python
+c = ab.concatenate(ab)
+print(c.accepts_input("abab"), c.accepts_input("ab"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `kleene_star`
+
+`kleene_star()` — disponible sur : DFA, NFA
+
+Construit un DFA du langage « L* ».
+
+**Valeur renvoyée**
+
+- `DFA` : Un DFA qui accepte toute suite (éventuellement vide) de mots de L.
+
+**Complexité** : O(2^|Q|) au pire, à cause de la déterminisation.
+
+**Exemple**
+
+```python
+s = ab.kleene_star()
+print(s.accepts_input(""), s.accepts_input("ababab"), s.accepts_input("aba"))
+```
+
+Résultat :
+
+```text
+True True False
+```
+
+![`ab.kleene_star()`](docs/images/star_ab.png)
+
+*`ab.kleene_star()`*
+
+#### `reverse`
+
+`reverse()` — disponible sur : DFA, NFA
+
+Construit un DFA du langage miroir.
+
+**Valeur renvoyée**
+
+- `DFA` : Un DFA qui accepte les mots lus à l'envers.
+
+**Complexité** : O(2^|Q|) au pire, à cause de la déterminisation.
+
+**Exemple**
+
+```python
+r = ab.reverse()
+print(r.accepts_input("ba"), r.accepts_input("ab"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `mirror`
+
+`mirror()` — disponible sur : DFA, NFA
+
+Construit un NFA qui accepte les mots lus à l'envers.
+
+On inverse toutes les transitions. L'ancien état initial devient
+l'unique état final. Un nouvel état initial, nommé « miroir »,
+part en ε vers chaque ancien état final.
+
+**Valeur renvoyée**
+
+- `NFA` : Un NFA du langage miroir.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+m = ab.mirror()   # NFA du langage miroir
+print(type(m).__name__, m.accepts_input("ba"), m.accepts_input("ab"))
+```
+
+Résultat :
+
+```text
+ExtendedNFA True False
+```
+
+![`ab.mirror()` : transitions inversées, état « miroir » ajouté](docs/images/mirror_ab.png)
+
+*`ab.mirror()` : transitions inversées, état « miroir » ajouté*
+
+## 5.11 Sous-automate
+
+#### `sub_automaton`
+
+`sub_automaton(states)` — disponible sur : DFA, NFA
+
+Construit le sous-automate induit par un ensemble d'états.
+
+On garde ces états et seulement les transitions qui restent entre
+eux. L'automate obtenu peut être incomplet.
+
+**Paramètres**
+
+- `states` *(iterable)* : Les états à garder. L'état initial doit en faire partie.
+
+**Valeur renvoyée**
+
+- `FA` : Le sous-automate, du même type que l'automate de départ.
+
+**Erreurs**
+
+- `ValueError` : Si un état est inconnu, ou si l'état initial est absent.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+sous = a_puis_b.sub_automaton({"A", "B"})
+print(sorted(sous.states))
+print(sous.accepts_input("aab"), sous.is_complete())
+```
+
+Résultat :
+
+```text
+['A', 'B']
+True False
+```
+
+## 5.12 Expression régulière d'un automate (Arden)
+
+#### `to_regex_arden`
+
+`to_regex_arden()` — disponible sur : DFA, NFA
+
+Calcule une expression régulière du langage (lemme d'Arden).
+
+Chaque état q devient l'équation « L(q) = Σ a·L(q') + ε » (le ε
+seulement si q est final). On élimine les états un par un : une
+équation « X = A·X + B » se résout en « X = A*·B ». L'état
+initial est éliminé en dernier, et son équation donne l'expression.
+
+Le mot vide s'écrit « () », comme dans automata-lib.
+
+**Valeur renvoyée**
+
+- `str or None` : L'expression, ou None si le langage est vide.
+
+**Complexité** : O(|Q|³) opérations sur des expressions, dont la taille peut croître vite (jusqu'à exponentiellement dans le pire cas).
+
+**Références** : Arden, D. N. Delayed-logic and finite-state machines (1961).
+
+**Exemple**
+
+```python
+print(ab.to_regex_arden())
+print(pair.to_regex_arden())
+```
+
+Résultat :
+
+```text
+ab
+(b|ab*a)*
+```
+
+#### `to_regex`
+
+`to_regex()` — disponible sur : DFA, NFA
+
+Donne une expression régulière du langage, lisible par `parse`.
+
+C'est `to_regex_arden`, avec « ∅ » pour le langage vide.
+
+**Valeur renvoyée**
+
+- `str` : L'expression régulière (« () » pour le mot vide, « ∅ » pour le langage vide).
+
+**Complexité** : O(|Q|³) opérations sur des expressions.
+
+**Exemple**
+
+```python
+print(ab.to_regex())
+print(ab.sub_automaton({"0", "1"}).to_regex())   # langage vide
+```
+
+Résultat :
+
+```text
+ab
+∅
+```
+
+## 5.13 Grammaires régulières
+
+#### `to_grammar`
+
+`to_grammar()` — disponible sur : DFA, NFA
+
+Écrit une grammaire régulière linéaire à droite du langage.
+
+Chaque état utile devient un non-terminal : une transition
+« p -a-> q » donne la règle « p -> a q », une ε-transition donne
+« p -> q », et un état final ajoute « ε ». L'axiome est l'état
+initial. Les états inutiles sont retirés d'abord.
+
+**Valeur renvoyée**
+
+- `str` : Une règle par ligne, par exemple « 0 -> a 1 | ε ».
+
+**Complexité** : O(|Q| + |E| log |E|)
+
+**Exemple**
+
+```python
+print(ab.to_grammar())
+```
+
+Résultat :
+
+```text
+0 -> a 1
+1 -> b 2
+2 -> ε
+```
+
+#### `from_grammar`
+
+`from_grammar(text, input_symbols=None)` — disponible sur : NFA
+
+Construit un NFA à partir d'une grammaire régulière.
+
+Les règles acceptées sont « A -> a B », « A -> a », « A -> B » et
+« A -> ε », séparées par « | ». Un non-terminal est un mot qui
+apparaît à gauche d'une flèche. Une lettre est un seul caractère.
+L'axiome est le membre gauche de la première règle.
+
+**Paramètres**
+
+- `text` *(str)* : La grammaire, une règle par ligne.
+- `input_symbols` *(iterable of str, optional)* : Alphabet à utiliser. Par défaut, les lettres de la grammaire.
+
+**Valeur renvoyée**
+
+- `NFA` : Un NFA du langage engendré, avec un état final « FIN ».
+
+**Erreurs**
+
+- `ValueError` : Si une règle n'a pas de flèche ou n'est pas régulière (par exemple « S -> a S b »).
+
+**Complexité** : O(taille de la grammaire)
+
+**Exemple**
+
+```python
+g = ExtendedNFA.from_grammar("S -> a S | b")
+print(g.accepts_input("aab"), g.accepts_input("ba"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+## 5.14 Export et dessin
+
+#### `to_dot`
+
+`to_dot()` — disponible sur : DFA, NFA
+
+Décrit l'automate dans le langage DOT de Graphviz.
+
+Les états finaux sont dessinés avec un double cercle, et une flèche
+entrante marque l'état initial. Les ε-transitions sont étiquetées
+« ε ». Plusieurs lettres entre les deux mêmes états sont regroupées
+sur une seule flèche.
+
+**Valeur renvoyée**
+
+- `str` : Le texte DOT, que l'on peut passer à la commande `dot`.
+
+**Complexité** : O(|Q| log |Q| + |E| log |E|)
+
+**Exemple**
+
+```python
+print(ab.to_dot())
+```
+
+Résultat :
+
+```text
+digraph {
+  rankdir=LR
+  start [shape=point]
+  s0 [label="0", shape=circle]
+  s1 [label="1", shape=circle]
+  s2 [label="2", shape=doublecircle]
+  start -> s0
+  s0 -> s1 [label="a"]
+  s1 -> s2 [label="b"]
+}
+```
+
+#### `save_image`
+
+`save_image(name, fmt='png')` — disponible sur : DFA, NFA
+
+Enregistre un dessin de l'automate avec Graphviz.
+
+Le fichier DOT `name.dot` est toujours écrit. Si la commande `dot`
+n'est pas installée, seul ce fichier est créé.
+
+**Paramètres**
+
+- `name` *(str)* : Nom du fichier, sans extension (un dossier peut être inclus).
+- `fmt` *({"png", "svg", "pdf"}, default "png")* : Format de l'image.
+
+**Valeur renvoyée**
+
+- `str` : Le chemin de l'image, ou celui du fichier DOT sans Graphviz.
+
+**Erreurs**
+
+- `ValueError` : Si le format n'est pas pris en charge.
+
+**Complexité** : O(|Q| + |E|) pour l'écriture, plus le temps de Graphviz.
+
+**Exemple**
+
+```python
+chemin = pair.save_image("pair", "svg")   # écrit pair.dot et pair.svg
+print(chemin)
+```
+
+Résultat :
+
+```text
+pair.svg
+```
+
+#### `to_tikz`
+
+`to_tikz(standalone=False)` — disponible sur : DFA, NFA
+
+Décrit l'automate en TikZ, pour l'inclure dans un document LaTeX.
+
+Les états sont placés sur un cercle, l'état initial en haut. Le
+code utilise la bibliothèque `automata` de TikZ : l'état initial
+porte une flèche d'entrée et les états finaux sont doublement
+cerclés. Deux flèches de sens opposés sont courbées pour ne pas se
+superposer.
+
+**Paramètres**
+
+- `standalone` *(bool, default False)* : Si vrai, renvoie un document complet qui se compile seul avec `pdflatex`. Sinon, renvoie seulement l'environnement `tikzpicture` (il faut alors charger les bibliothèques `automata` et `arrows.meta`).
+
+**Valeur renvoyée**
+
+- `str` : Le code LaTeX.
+
+**Complexité** : O(|Q| log |Q| + |E| log |E|)
+
+**Exemple**
+
+```python
+print(ab.to_tikz())
+```
+
+Résultat :
+
+```text
+\begin{tikzpicture}[>=Stealth, shorten >=1pt, auto, initial text=]
+  \node[state, initial] (s0) at (0.00, 2.00) {0};
+  \node[state] (s1) at (1.73, -1.00) {1};
+  \node[state, accepting] (s2) at (-1.73, -1.00) {2};
+  \path[->]
+    (s0) edge[] node {a} (s1)
+    (s1) edge[] node {b} (s2)
+  ;
+\end{tikzpicture}
+```
+
+#### `save_tikz`
+
+`save_tikz(name)` — disponible sur : DFA, NFA
+
+Écrit le code TikZ de l'automate dans un document `name.tex`.
+
+**Paramètres**
+
+- `name` *(str)* : Nom du fichier, sans extension.
+
+**Valeur renvoyée**
+
+- `str` : Le chemin du fichier `.tex`, qui se compile avec `pdflatex`.
+
+**Complexité** : O(|Q| + |E|)
+
+**Exemple**
+
+```python
+print(ab.save_tikz("ab"))   # écrit ab.tex, à compiler avec pdflatex
+```
+
+Résultat :
+
+```text
+ab.tex
+```
+
+## 5.15 Expressions régulières et dérivées de Brzozowski
+
+Ce module est indépendant des automates : il manipule directement des expressions (`from automata_extensions.regex import parse`). Une expression est toujours **simplifiée** (union triée sans doublon, concaténation sans ε, `∅` qui absorbe), ce qui garantit qu'il n'y a qu'un nombre fini de dérivées et donc que `to_dfa` termine.
+
+#### `regex.parse`
+
+`parse(text)` — fonction du module `regex`
+
+Lit une expression régulière.
+
+Syntaxe : lettres, « | » pour l'union, « * » pour l'étoile,
+parenthèses, « ε » ou « () » pour le mot vide et « ∅ » pour le langage
+vide. Les espaces sont ignorés.
+
+**Paramètres**
+
+- `text` *(str)* : L'expression à lire.
+
+**Valeur renvoyée**
+
+- `Regex` : L'expression, simplifiée.
+
+**Erreurs**
+
+- `ValueError` : Si l'expression utilise un caractère non pris en charge (« + ? . [ ] { } \ »), si une parenthèse manque ou est en trop, ou si une étoile n'a rien devant elle.
+
+**Complexité** : O(|text|)
+
+**Exemple**
+
+```python
+r = parse("(a|b)*abb")
+print(r)
+print(r.matches("aabb"), r.matches("abab"))
+```
+
+Résultat :
+
+```text
+(a|b)*abb
+True False
+```
+
+#### `Regex.nullable`
+
+`nullable()` — classe `Regex`
+
+Teste si le mot vide appartient au langage.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si l'expression accepte le mot vide.
+
+**Complexité** : O(taille de l'expression)
+
+**Exemple**
+
+```python
+print(parse("a*").nullable(), parse("a").nullable())
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `Regex.derivative`
+
+`derivative(letter)` — classe `Regex`
+
+Calcule la dérivée de Brzozowski par une lettre.
+
+**Paramètres**
+
+- `letter` *(str)* : La lettre.
+
+**Valeur renvoyée**
+
+- `Regex` : L'expression des mots w tels que « letter·w » est accepté.
+
+**Complexité** : O(taille de l'expression)
+
+**Références** : Brzozowski, J. A. Derivatives of regular expressions (1964).
+
+**Exemple**
+
+```python
+print(parse("(a|b)*a").derivative("a"))
+```
+
+Résultat :
+
+```text
+(a|b)*a|ε
+```
+
+#### `Regex.derivative_word`
+
+`derivative_word(word)` — classe `Regex`
+
+Calcule la dérivée par un mot, lettre après lettre.
+
+**Paramètres**
+
+- `word` *(str)* : Le mot.
+
+**Valeur renvoyée**
+
+- `Regex` : L'expression des mots w tels que « word·w » est accepté.
+
+**Complexité** : O(|word| · taille de l'expression)
+
+**Exemple**
+
+```python
+print(parse("(ab)*").derivative_word("ab"))
+```
+
+Résultat :
+
+```text
+(ab)*
+```
+
+#### `Regex.matches`
+
+`matches(word)` — classe `Regex`
+
+Teste si l'expression accepte un mot.
+
+**Paramètres**
+
+- `word` *(str)* : Le mot à tester.
+
+**Valeur renvoyée**
+
+- `bool` : Vrai si word est dans le langage.
+
+**Complexité** : O(|word| · taille de l'expression)
+
+**Exemple**
+
+```python
+print(parse("a*b").matches("aab"), parse("a*b").matches("aba"))
+```
+
+Résultat :
+
+```text
+True False
+```
+
+#### `Regex.trace`
+
+`trace(word)` — classe `Regex`
+
+Donne les expressions obtenues après chaque lettre d'un mot.
+
+**Paramètres**
+
+- `word` *(str)* : Le mot à lire.
+
+**Valeur renvoyée**
+
+- `list of Regex` : L'expression de départ, puis une dérivée par lettre lue.
+
+**Complexité** : O(|word| · taille de l'expression)
+
+**Exemple**
+
+```python
+for etape in parse("ab*").trace("abb"):
+    print(etape)
+```
+
+Résultat :
+
+```text
+ab*
+b*
+b*
+b*
+```
+
+#### `Regex.print_trace`
+
+`print_trace(word)` — classe `Regex`
+
+Affiche chaque dérivée, puis le verdict.
+
+**Paramètres**
+
+- `word` *(str)* : Le mot à lire.
+
+**Complexité** : O(|word| · taille de l'expression)
+
+**Exemple**
+
+```python
+parse("ab*").print_trace("abb")
+```
+
+Résultat :
+
+```text
+expression : ab*
+dérivée par a : b*
+dérivée par b : b*
+dérivée par b : b*
+accepté
+```
+
+#### `Regex.to_dfa`
+
+`to_dfa(input_symbols=None)` — classe `Regex`
+
+Construit le DFA dont les états sont les dérivées de l'expression.
+
+**Paramètres**
+
+- `input_symbols` *(iterable of str, optional)* : L'alphabet. Par défaut, les lettres de l'expression.
+
+**Valeur renvoyée**
+
+- `DFA` : Un DFA complet du langage. L'état « ∅ » est le puits.
+
+**Erreurs**
+
+- `ValueError` : Si l'expression utilise une lettre hors de l'alphabet.
+
+**Complexité** : O(n · |Σ| · taille), avec n le nombre de dérivées distinctes.
+
+**Exemple**
+
+```python
+d = parse("(a|b)*abb").to_dfa()
+print(len(d.states), d.accepts_input("aabb"))
+```
+
+Résultat :
+
+```text
+4 True
+```
+
+#### `Regex.letters`
+
+`letters()` — classe `Regex`
+
+Liste les lettres utilisées dans l'expression.
+
+**Valeur renvoyée**
+
+- `set of str` : Les lettres.
+
+**Complexité** : O(taille de l'expression)
+
+**Exemple**
+
+```python
+print(sorted(parse("(a|b)*c").letters()))
+```
+
+Résultat :
+
+```text
+['a', 'b', 'c']
+```
+
+#### `regex.union`
+
+`union(*terms)` — fonction du module `regex`
+
+Fait l'union simplifiée de plusieurs expressions.
+
+**Paramètres**
+
+- `*terms` *(Regex)* : Les expressions à réunir.
+
+**Valeur renvoyée**
+
+- `Regex` : L'union mise à plat, sans ∅ ni doublon, triée.
+
+**Complexité** : O(n log n), avec n le nombre de termes.
+
+**Exemple**
+
+```python
+from automata_extensions.regex import union, Symbol
+print(union(Symbol("b"), Symbol("a"), Symbol("a")))
+```
+
+Résultat :
+
+```text
+a|b
+```
+
+#### `regex.concat`
+
+`concat(*factors)` — fonction du module `regex`
+
+Fait la concaténation simplifiée de plusieurs expressions.
+
+**Paramètres**
+
+- `*factors` *(Regex)* : Les expressions à concaténer.
+
+**Valeur renvoyée**
+
+- `Regex` : La concaténation mise à plat, sans ε, où ∅ absorbe tout.
+
+**Complexité** : O(n), avec n le nombre de facteurs.
+
+**Exemple**
+
+```python
+from automata_extensions.regex import concat, Symbol, EPSILON
+print(concat(Symbol("a"), EPSILON, Symbol("b")))
+```
+
+Résultat :
+
+```text
+ab
+```
+
+#### `regex.star`
+
+`star(regex)` — fonction du module `regex`
+
+Met une expression sous une étoile, en simplifiant.
+
+**Paramètres**
+
+- `regex` *(Regex)* : L'expression.
+
+**Valeur renvoyée**
+
+- `Regex` : ε si regex est ∅ ou ε, regex si elle est déjà une étoile (car (r*)* = r*), et « regex* » sinon.
+
+**Complexité** : O(1)
+
+**Exemple**
+
+```python
+from automata_extensions.regex import star, parse
+print(star(star(parse("a"))))   # (a*)* = a*
+```
+
+Résultat :
+
+```text
+a*
+```
+
+# 6. Ce que fournit déjà automata-lib
+
+Ces opérations existent déjà dans automata-lib 9.2.0. Grâce à l'héritage, elles **renvoient des `ExtendedDFA` / `ExtendedNFA`** : on peut donc enchaîner avec toutes les méthodes de ce document.
+
+| Opération | DFA | NFA |
+|---|---|---|
+| Union | `union` | `union` |
+| Intersection | `intersection` | `intersection` |
+| Différence | `difference` | — (passer par `determinize()`) |
+| Différence symétrique | `symmetric_difference` | — |
+| Complément | `complement` (ou `complemented`, qui complète d'abord) | — |
+| Concaténation | `concatenate` *(ajoutée ici)* | `concatenate` |
+| Étoile de Kleene | `kleene_star` *(ajoutée ici)* | `kleene_star` |
+| Langage miroir | `reverse` *(ajoutée ici)* | `reverse` |
+| Inclusion, disjonction | `issubset`, `isdisjoint` (et `is_included_in`, `is_disjoint_from` ici) | — |
+| Langage vide, fini | `isempty`, `isfinite` (et `is_empty`, `is_finite` ici) | — |
+| Expression → NFA | — | `from_regex` |
+| DFA → NFA | — | `from_dfa` |
+
+```python
+a = ExtendedDFA(
+    states={"0", "x"}, input_symbols={"a", "b"},
+    transitions={"0": {"a": "0", "b": "x"}, "x": {"a": "x", "b": "x"}},
+    initial_state="0", final_states={"0"},
+)                                   # langage a*
+u = a.union(pair)
+print(type(u).__name__, u.minimized().is_minimal())
+```
+
+Résultat :
+
+```text
+ExtendedDFA True
+```
+
+
+# 7. Tableau des complexités
+
+|Fonction|Complexité|
+|---|---|
+|`trace`|O(\|w\|) pour un DFA, O(\|w\| · \|Q\|²) pour un NFA.|
+|`print_trace`|Celle de `trace`.|
+|`is_complete`|O(\|Q\| · \|Σ\|)|
+|`complete`|O(\|Q\| · \|Σ\|)|
+|`complemented`|O(\|Q\| · \|Σ\|)|
+|`accessible_states`|O(\|Q\| + \|E\|), avec \|E\| le nombre de transitions.|
+|`is_accessible`|O(\|Q\| + \|E\|)|
+|`reachable_from`|O(\|Q\| + \|E\|)|
+|`coaccessible_states`|O(\|Q\| + \|E\|)|
+|`is_coaccessible`|O(\|Q\| + \|E\|)|
+|`useful_states`|O(\|Q\| + \|E\|)|
+|`trim`|O(\|Q\| + \|E\|)|
+|`is_trim`|O(\|Q\| + \|E\|)|
+|`epsilon_closure`|O(\|Q\| + \|E\|)|
+|`epsilon_closure_of_set`|O(\|Q\| + \|E\|)|
+|`is_deterministic`|O(1)|
+|`determinize`|O(2^\|Q\| · \|Σ\|) au pire.|
+|`without_epsilon`|O(\|Q\|³ · \|Σ\|)|
+|`minimized`|O(\|Q\|² · \|Σ\|)|
+|`is_minimal`|O(\|Q\|² · \|Σ\|)|
+|`brzozowski_minimized`|O(2^\|Q\| · \|Σ\|) au pire, à cause des deux déterminisations.|
+|`equivalence_classes`|O(\|Q\|² · \|Σ\|) : au plus \|Q\| tours de raffinement.|
+|`are_equivalent_states`|O(\|Q\|² · \|Σ\|)|
+|`states_distinguishing_word`|O(\|Q\|² · \|Σ\|) : parcours en largeur des couples d'états.|
+|`distinguishable_pairs`|O(\|Q\|² · \|Σ\|)|
+|`distinguishing_word`|O(\|Q1\| · \|Q2\| · \|Σ\|)|
+|`is_equivalent`|O(\|Q1\| · \|Q2\| · \|Σ\|)|
+|`is_included_in`|O(\|Q1\| · \|Q2\| · \|Σ\|)|
+|`is_disjoint_from`|O(\|Q1\| · \|Q2\| · \|Σ\|)|
+|`is_universal`|O(\|Q\| · \|Σ\|)|
+|`is_isomorphic_to`|O(\|Q\| · \|Σ\|)|
+|`successors`|O(\|E\|)|
+|`predecessors`|O(\|E\|)|
+|`bfs_order`|O(\|Q\| + \|E\|)|
+|`dfs_order`|O(\|Q\| + \|E\|)|
+|`dfs_order_recursive`|O(\|Q\| + \|E\|)|
+|`strongly_connected_components`|O(\|Q\| + \|E\|)|
+|`has_cycle`|O(\|Q\| + \|E\|)|
+|`has_cycle_from`|O(\|Q\| + \|E\|)|
+|`is_empty`|O(\|Q\| + \|E\|)|
+|`is_infinite`|O(\|Q\| + \|E\|)|
+|`is_finite`|O(\|Q\| + \|E\|)|
+|`shortest_word`|O(\|Q\| + \|E\|)|
+|`is_prefix_closed`|O(\|Q\| + \|E\|)|
+|`quotient_left`|O(\|word\| + \|Q\| · \|Σ\|)|
+|`quotient_right`|O(\|Q\| · \|word\| + \|Q\| · \|Σ\|)|
+|`concatenate`|O(2^(\|Q1\| + \|Q2\|)) au pire, à cause de la déterminisation.|
+|`kleene_star`|O(2^\|Q\|) au pire, à cause de la déterminisation.|
+|`reverse`|O(2^\|Q\|) au pire, à cause de la déterminisation.|
+|`mirror`|O(\|Q\| + \|E\|)|
+|`sub_automaton`|O(\|Q\| + \|E\|)|
+|`to_regex_arden`|O(\|Q\|³) opérations sur des expressions, dont la taille peut croître vite (jusqu'à exponentiellement dans le pire cas).|
+|`to_regex`|O(\|Q\|³) opérations sur des expressions.|
+|`to_grammar`|O(\|Q\| + \|E\| log \|E\|)|
+|`from_grammar`|O(taille de la grammaire)|
+|`to_dot`|O(\|Q\| log \|Q\| + \|E\| log \|E\|)|
+|`save_image`|O(\|Q\| + \|E\|) pour l'écriture, plus le temps de Graphviz.|
+|`to_tikz`|O(\|Q\| log \|Q\| + \|E\| log \|E\|)|
+|`save_tikz`|O(\|Q\| + \|E\|)|
+|`regex.parse`|O(\|text\|)|
+|`Regex.nullable`|O(taille de l'expression)|
+|`Regex.derivative`|O(taille de l'expression)|
+|`Regex.derivative_word`|O(\|word\| · taille de l'expression)|
+|`Regex.matches`|O(\|word\| · taille de l'expression)|
+|`Regex.trace`|O(\|word\| · taille de l'expression)|
+|`Regex.print_trace`|O(\|word\| · taille de l'expression)|
+|`Regex.to_dfa`|O(n · \|Σ\| · taille), avec n le nombre de dérivées distinctes.|
+|`Regex.letters`|O(taille de l'expression)|
+|`regex.union`|O(n log n), avec n le nombre de termes.|
+|`regex.concat`|O(n), avec n le nombre de facteurs.|
+|`regex.star`|O(1)|
+
+*Notation : |Q| nombre d'états, |Σ| taille de l'alphabet, |E| nombre de transitions.*
+
+# 8. Tests et qualité
+
+Les tests sont écrits avec **pytest**, un fichier par thème dans `tests/`. Chaque algorithme est testé sur les cas demandés par le cahier des charges : cas minimal (un seul état), cas classique, cas limite (automate incomplet), langage vide, état inaccessible, état puits, plusieurs composantes connexes. Les erreurs attendues (`ValueError`) sont testées aussi.
+
+```bash
+python -m pytest -q                                              # 182 tests
+python -m pycodestyle --max-line-length=79 automata_extensions tests
+python -m pyflakes automata_extensions tests
+```
+
+| Fichier de tests | Thème |
+|---|---|
+| `test_execution.py` | trace d'un mot |
+| `test_completion.py` | complétion, complément |
+| `test_accessibility.py` | accessibilité, émondage |
+| `test_determinization.py` | ε-fermeture, déterminisation, suppression des ε |
+| `test_minimization.py` | minimisation (Moore et Brzozowski) |
+| `test_equivalence.py` | états équivalents |
+| `test_comparison.py` | équivalence, inclusion, isomorphisme |
+| `test_graph.py` | parcours, cycles, composantes connexes |
+| `test_language.py` | préfixe-clos, quotients |
+| `test_operations.py` | concaténation, étoile, miroir, opérations d'automata-lib |
+| `test_reverse.py` | miroir |
+| `test_subautomaton.py` | sous-automate |
+| `test_arden.py` | expression régulière d'un automate |
+| `test_grammar.py` | grammaires |
+| `test_regex.py` | expressions régulières et dérivées |
+| `test_export.py` | DOT, images, TikZ |
+
+Les algorithmes ont aussi été comparés à des vérifications indépendantes sur des milliers d'automates tirés au hasard (par exemple : minimisation de Moore contre Brzozowski, dérivées contre le module `re` de Python, accessibilité contre un calcul de point fixe).
+
+## Limites connues
+
+- Les dessins PNG, SVG et PDF demandent Graphviz. Les fichiers TikZ demandent LaTeX.
+- `dfs_order_recursive` est limité par la profondeur de récursion de Python (environ 1000 états à la suite) ; `dfs_order` n'a pas cette limite.
+- `to_regex_arden` peut produire de grandes expressions (la taille peut croître exponentiellement dans le pire cas).
+- `determinize`, `concatenate`, `kleene_star` et `reverse` sur les DFA passent par une construction des sous-ensembles dont la taille peut être exponentielle.
+- Les lettres des alphabets sont des caractères uniques ; les expressions régulières ne gèrent pas `+ ? . [ ] { }`.
+
+## Licence
+
+MIT. Le projet s'appuie sur automata-lib, © Caleb Evans, également sous licence MIT.
+
