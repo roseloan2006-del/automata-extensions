@@ -4,4 +4,4 @@ __pycache__/
 mon_dfa.png
 *.egg-info/
 build/
-dist/
+dist/demo_animation.html

@@ -9,6 +9,7 @@ from automata.fa.fa import FA
 from ._types import SelfT, State
 
 from .mixins.accessibility import AccessibilityMixin
+from .mixins.animation import AnimationMixin
 from .mixins.arden import ArdenMixin
 from .mixins.derivation import DerivationMixin
 from .mixins.elimination import StateEliminationMixin
@@ -17,10 +18,12 @@ from .mixins.export import ExportMixin
 from .mixins.grammar import GrammarExportMixin
 from .mixins.graph import GraphMixin
 from .mixins.reverse import ReverseMixin
+from .mixins.shuffle import ShuffleMixin
 
 
 class ExtendedFA(
     AccessibilityMixin,
+    AnimationMixin,
     ArdenMixin,
     DerivationMixin,
     ExecutionMixin,
@@ -28,6 +31,7 @@ class ExtendedFA(
     GrammarExportMixin,
     GraphMixin,
     ReverseMixin,
+    ShuffleMixin,
     StateEliminationMixin,
     FA,
 ):
