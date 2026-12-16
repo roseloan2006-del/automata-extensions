@@ -1,26 +1,37 @@
+"""DFA étendu."""
+
+from __future__ import annotations
+
 from automata.fa.dfa import DFA
 
-from .mixins.accessibility import AccessibilityMixin
-from .mixins.completion import CompletionMixin
-from .mixins.execution import ExecutionMixin
-from .mixins.minimization import MinimizationMixin
+from ._types import State
+from .base import ExtendedFA
 from .mixins.comparison import ComparisonMixin
-from .mixins.export import ExportMixin
-from .mixins.language import LanguageMixin
-from .mixins.reverse import ReverseMixin
-from .mixins.arden import ArdenMixin
-from .mixins.grammar import GrammarExportMixin
+from .mixins.completion import CompletionMixin
 from .mixins.equivalence import EquivalenceMixin
-from .mixins.graph import GraphMixin
+from .mixins.language import LanguageMixin
+from .mixins.minimization import MinimizationMixin
 
 
-class ExtendedDFA(AccessibilityMixin, CompletionMixin, ExecutionMixin, MinimizationMixin, ComparisonMixin, ExportMixin, LanguageMixin, ReverseMixin, ArdenMixin, GrammarExportMixin, EquivalenceMixin, GraphMixin, DFA):
+class ExtendedDFA(
+    CompletionMixin,
+    ComparisonMixin,
+    EquivalenceMixin,
+    LanguageMixin,
+    MinimizationMixin,
+    ExtendedFA,
+    DFA,
+):
     """DFA d'automata-lib enrichi avec nos méthodes."""
 
-    def _restrict(self, keep):
-        """Sous-automate limité aux états de keep."""
+    def _restrict(self, keep: frozenset[State]) -> ExtendedDFA:
+        """Sous-automate induit par les états de keep."""
         transitions = {
-            p: {a: q for a, q in self.transitions.get(p, {}).items() if q in keep}
+            p: {
+                a: q
+                for a, q in self.transitions.get(p, {}).items()
+                if q in keep
+            }
             for p in keep
         }
         return self.__class__(

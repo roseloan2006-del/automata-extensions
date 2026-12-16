@@ -1,23 +1,30 @@
+"""NFA étendu."""
+
+from __future__ import annotations
+
 from automata.fa.nfa import NFA
 
-from .mixins.accessibility import AccessibilityMixin
-from .mixins.execution import ExecutionMixin
+from ._types import State
+from .base import ExtendedFA
 from .mixins.determinization import DeterminizationMixin
-from .mixins.export import ExportMixin
-from .mixins.reverse import ReverseMixin
-from .mixins.arden import ArdenMixin
-from .mixins.grammar import GrammarExportMixin
 from .mixins.grammar import GrammarImportMixin
-from .mixins.graph import GraphMixin
 
 
-class ExtendedNFA(AccessibilityMixin, ExecutionMixin, DeterminizationMixin, ExportMixin, ReverseMixin, ArdenMixin, GrammarExportMixin, GrammarImportMixin, GraphMixin, NFA):
+class ExtendedNFA(
+    DeterminizationMixin,
+    GrammarImportMixin,
+    ExtendedFA,
+    NFA,
+):
     """NFA d'automata-lib enrichi avec nos méthodes."""
 
-    def _restrict(self, keep):
-        """Sous-automate limité aux états de keep."""
+    def _restrict(self, keep: frozenset[State]) -> ExtendedNFA:
+        """Sous-automate induit par les états de keep."""
         transitions = {
-            p: {a: set(qs) & keep for a, qs in self.transitions.get(p, {}).items()}
+            p: {
+                a: set(qs) & keep
+                for a, qs in self.transitions.get(p, {}).items()
+            }
             for p in keep
         }
         return self.__class__(
