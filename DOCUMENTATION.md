@@ -208,3 +208,111 @@ NFA construit depuis une grammaire. Symboles séparés par des espaces.
 from automata_extensions.fa.nfa import ExtendedNFA
 print(ExtendedNFA.from_grammar("S -> a S | b").accepts_input("aab"))  # True
 ```
+
+## États équivalents (DFA)
+Deux états sont équivalents s'ils acceptent les mêmes mots. Partition de Moore, en O(n²·k) au pire pour n états et k lettres. Un automate incomplet est d'abord complété.
+
+### equivalence_classes()
+Liste des classes d'états équivalents.
+```python
+from exemples import td6
+print([sorted(c) for c in td6.equivalence_classes()])  # [['1'], ['2'], ['3', '4']]
+```
+
+### are_equivalent_states(p, q)
+```python
+from exemples import td6
+print(td6.are_equivalent_states("3", "4"))  # True
+```
+
+### states_distinguishing_word(p, q)
+Plus court mot accepté depuis un seul des deux états, sinon None.
+```python
+from exemples import td6
+print(td6.states_distinguishing_word("1", "2"))  # b
+```
+
+## Graphe (DFA et NFA)
+Les parcours et les composantes sont en O(n + m) pour n états et m transitions.
+
+### successors(state) et predecessors(state)
+États atteints en une transition, et états qui y mènent.
+```python
+from exemples import td6
+print(sorted(td6.successors("2")))    # ['2', '3']
+print(sorted(td6.predecessors("2")))  # ['1', '2']
+```
+
+### bfs_order() et dfs_order()
+États accessibles, en parcours en largeur et en profondeur.
+```python
+from exemples import td6
+print(td6.bfs_order())  # ['1', '2', '3', '4']
+print(td6.dfs_order())  # ['1', '2', '3', '4']
+```
+
+### strongly_connected_components()
+Groupes d'états qui s'atteignent tous mutuellement (algorithme de Kosaraju).
+```python
+from exemples import td6
+print([sorted(c) for c in td6.strongly_connected_components()])
+# [['1'], ['2'], ['3', '4']]
+```
+
+### is_infinite()
+Vrai si le langage est infini : un état utile doit être sur un cycle qui lit au moins une lettre. Un cycle d'ε-transitions seules ne compte pas. Complexité O(n·m).
+```python
+from exemples import td6
+print(td6.is_infinite())  # True
+```
+
+### shortest_word()
+Plus court mot accepté, ou None si le langage est vide. Les ε ne comptent pas dans la longueur.
+```python
+from exemples import nfa
+print(nfa.shortest_word())  # a
+```
+
+## Expressions régulières par dérivées (module regex)
+La dérivée d'une expression par une lettre `a` décrit ce qu'il reste à lire après `a`. Syntaxe : lettres, `|`, `*`, parenthèses, `ε` ou `()` pour le mot vide, `∅` pour le langage vide. Les opérateurs `+`, `?`, `.`, `[]`, `{}` et `\` ne sont pas pris en charge. Les expressions sont simplifiées à chaque étape. Le nombre de dérivées est fini, mais peut être exponentiel dans la taille de l'expression.
+
+### parse(texte)
+Lit une expression. Lève `ValueError` si la syntaxe est incorrecte.
+```python
+from automata_extensions.regex import parse
+print(parse("a|a"), parse("a∅"), parse("(a*)*"))  # a ∅ a*
+```
+
+### nullable()
+Vrai si le mot vide est accepté.
+```python
+from automata_extensions.regex import parse
+print(parse("(a|b)*a").nullable())  # False
+```
+
+### derivative(lettre) et derivative_word(mot)
+```python
+from automata_extensions.regex import parse
+print(parse("(a|b)*a").derivative("a"))         # (a|b)*a|ε
+print(parse("(a|b)*a").derivative_word("ba"))   # (a|b)*a|ε
+```
+
+### matches(mot)
+```python
+from automata_extensions.regex import parse
+print(parse("(a|b)*a").matches("bba"))  # True
+```
+
+### trace(mot) et print_trace(mot)
+Dérivées successives, puis verdict.
+```python
+from automata_extensions.regex import parse
+parse("(a|b)*a").print_trace("ba")
+```
+
+### to_dfa(input_symbols=None)
+DFA dont les états sont les dérivées. Renvoie un `ExtendedDFA` : toutes les autres méthodes s'y appliquent. L'alphabet par défaut est celui de l'expression.
+```python
+from automata_extensions.regex import parse
+print(len(parse("(a|b)*abb").to_dfa().states))  # 4
+```

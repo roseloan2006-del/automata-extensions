@@ -19,3 +19,17 @@ nfa = ExtendedNFA(
     initial_state="i",
     final_states={"q"},
 )
+
+# TD6 : les états 3 et 4 sont indiscernables
+td6 = ExtendedDFA(
+    states={"1", "2", "3", "4"},
+    input_symbols={"a", "b"},
+    transitions={
+        "1": {"a": "2", "b": "1"},
+        "2": {"a": "2", "b": "3"},
+        "3": {"a": "4", "b": "3"},
+        "4": {"a": "4", "b": "3"},
+    },
+    initial_state="1",
+    final_states={"3", "4"},
+)
