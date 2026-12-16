@@ -34,6 +34,35 @@ def union(a: str | None, b: str | None) -> str | None:
     return f"{a}|{b}"
 
 
+def _has_top_level_union(text: str) -> bool:
+    """
+    Teste si une « | » apparaît en dehors de toute parenthèse.
+
+    Parameters
+    ----------
+    text : str
+        Une expression régulière.
+
+    Returns
+    -------
+    bool
+        Vrai pour « a|b », faux pour « (a|b)* » ou « ab ».
+
+    Complexity
+    ----------
+    O(|text|)
+    """
+    depth = 0
+    for char in text:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif char == "|" and depth == 0:
+            return True
+    return False
+
+
 def concat(a: str | None, b: str | None) -> str | None:
     """
     Concatène deux expressions, None étant le langage vide.
@@ -59,8 +88,8 @@ def concat(a: str | None, b: str | None) -> str | None:
         return b
     if b == EPSILON:
         return a
-    a = f"({a})" if "|" in a else a
-    b = f"({b})" if "|" in b else b
+    a = f"({a})" if _has_top_level_union(a) else a
+    b = f"({b})" if _has_top_level_union(b) else b
     return a + b
 
 
@@ -86,6 +115,37 @@ def star(a: str | None) -> str:
     if a is None or a == EPSILON:
         return EPSILON
     return f"{a}*" if len(a) == 1 else f"({a})*"
+
+
+def solve_arden(a: str | None, b: str | None) -> str | None:
+    """
+    Résout l'équation « X = a·X | b » par le lemme d'Arden.
+
+    Si a ne contient pas le mot vide, la seule solution est « X = a*·b ».
+    Sinon, c'est la plus petite solution. L'équation « X = a·X | b »
+    exprime que X est soit b, soit a suivi de X.
+
+    Parameters
+    ----------
+    a : str or None
+        Le coefficient de X (None pour le langage vide).
+    b : str or None
+        Le second membre (None pour le langage vide).
+
+    Returns
+    -------
+    str or None
+        L'expression « a*·b », ou None si b est vide.
+
+    Complexity
+    ----------
+    O(|a| + |b|)
+
+    References
+    ----------
+    Arden, D. N. Delayed-logic and finite-state machines (1961).
+    """
+    return concat(star(a), b)
 
 
 class ArdenMixin:
@@ -157,9 +217,9 @@ class ArdenMixin:
         start = self.initial_state
         others = sorted(self.states - {start}, key=str)
         for state in others + [start]:
-            loop = star(equations[state].pop(state, None))
+            loop = equations[state].pop(state, None)
             equations[state] = {
-                key: concat(loop, value)
+                key: solve_arden(loop, value)
                 for key, value in equations[state].items()
             }
             for other, row in equations.items():

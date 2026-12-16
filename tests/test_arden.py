@@ -3,6 +3,7 @@
 import pytest
 
 from automata_extensions.fa import ExtendedNFA
+from automata_extensions.fa.mixins.arden import solve_arden
 
 LETTERS = {"a", "b"}
 
@@ -72,3 +73,16 @@ def test_arden_several_components(several_components):
         several_components.to_regex(), input_symbols=LETTERS
     )
     assert several_components.is_equivalent(result.determinize())
+
+
+def test_solve_arden_classic():
+    """Cas classique : X = aX | b donne X = a*b."""
+    assert solve_arden("a", "b") == "a*b"
+
+
+def test_solve_arden_limits():
+    """Cas limites : sans boucle, avec ε, avec un second membre vide."""
+    assert solve_arden(None, "b") == "b"
+    assert solve_arden("a", "()") == "a*"
+    assert solve_arden("a", None) is None
+    assert solve_arden("a|b", "c") == "(a|b)*c"
