@@ -1,7 +1,11 @@
 import pytest
 
+import itertools
+import re
+
 from automata_extensions.fa.dfa import ExtendedDFA
 from automata_extensions.fa.nfa import ExtendedNFA
+from automata_extensions.regex import parse
 
 
 @pytest.fixture
@@ -170,3 +174,31 @@ def test_epsilon_cycle_is_finite():
     )
     assert nfa.shortest_word() == ""
     assert not nfa.is_infinite()
+
+
+@pytest.mark.parametrize("text", ["(a|b)*a", "a*b", "(ab)*", "a|b*", "()", "(a|b)*abb"])
+def test_derivatives_match_python_re(text):
+    regex = parse(text)
+    for length in range(7):
+        for letters in itertools.product("ab", repeat=length):
+            word = "".join(letters)
+            assert regex.matches(word) == bool(re.fullmatch(text, word))
+
+
+def test_derivative_step():
+    assert str(parse("(a|b)*a").derivative("a")) == "(a|b)*a|ε"
+
+
+def test_regex_to_dfa():
+    dfa = parse("(a|b)*abb").to_dfa()
+    assert len(dfa.states) == 4
+    assert dfa.accepts_input("aabb")
+    assert not dfa.accepts_input("abab")
+
+
+def test_simplification_and_errors():
+    assert str(parse("a|a")) == "a"
+    assert str(parse("(a*)*")) == "a*"
+    assert str(parse("a∅")) == "∅"
+    with pytest.raises(ValueError):
+        parse("a+b")
