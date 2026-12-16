@@ -192,3 +192,19 @@ Expression régulière par le lemme d'Arden, non simplifiée (sa taille peut cro
 from exemples import dfa
 print(dfa.to_regex_arden())  # ab
 ```
+
+## Grammaires régulières
+
+### to_grammar() (DFA et NFA)
+Grammaire linéaire à droite de l'automate émondé.
+```python
+from exemples import dfa
+print(dfa.to_grammar())
+```
+
+### from_grammar(text, input_symbols=None) (NFA)
+NFA construit depuis une grammaire. Symboles séparés par des espaces.
+```python
+from automata_extensions.fa.nfa import ExtendedNFA
+print(ExtendedNFA.from_grammar("S -> a S | b").accepts_input("aab"))  # True
+```

@@ -11,6 +11,7 @@ Extension de la bibliothèque [automata-lib](https://github.com/caleb531/automat
 - Export DOT et image
 - Miroir, préfixe-clos, quotients
 - Expression régulière par le lemme d'Arden
+- Grammaires régulières
 
 ## Installation
 Python 3.10 ou plus, automata-lib 9.2.0.
@@ -34,7 +35,7 @@ stateDiagram-v2
     pair --> [*]
 ```
 
-Autres exemples : `demo2.py` à `demo8.py`. Documentation : `DOCUMENTATION.pdf`.
+Autres exemples : `demo2.py` à `demo9.py`. Documentation : `DOCUMENTATION.pdf`.
 
 ## Tests
 ```
