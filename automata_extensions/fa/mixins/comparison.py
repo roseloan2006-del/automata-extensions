@@ -96,6 +96,86 @@ class ComparisonMixin:
         """
         return self._search(other, lambda x, y: x and y) is None
 
+    def language_equals(self, other) -> bool:
+        """
+        Nom de l'énoncé pour `is_equivalent` : langages égaux ?
+
+        Parameters
+        ----------
+        other : DFA
+            L'autre automate, de même alphabet.
+
+        Returns
+        -------
+        bool
+            Le résultat de `is_equivalent`.
+
+        Complexity
+        ----------
+        Celle de `is_equivalent`.
+        """
+        return self.is_equivalent(other)
+
+    def language_subset(self, other) -> bool:
+        """
+        Nom de l'énoncé pour is_included_in : langage inclus ?
+
+        Parameters
+        ----------
+        other : DFA
+            L'autre automate, de même alphabet.
+
+        Returns
+        -------
+        bool
+            Le résultat de `is_included_in`.
+
+        Complexity
+        ----------
+        Celle de `is_included_in`.
+        """
+        return self.is_included_in(other)
+
+    def language_disjoint(self, other) -> bool:
+        """
+        Nom de l'énoncé pour is_disjoint_from : langages disjoints ?
+
+        Parameters
+        ----------
+        other : DFA
+            L'autre automate, de même alphabet.
+
+        Returns
+        -------
+        bool
+            Le résultat de `is_disjoint_from`.
+
+        Complexity
+        ----------
+        Celle de `is_disjoint_from`.
+        """
+        return self.is_disjoint_from(other)
+
+    def is_isomorphic(self, other) -> bool:
+        """
+        Nom de l'énoncé pour is_isomorphic_to : isomorphes ?
+
+        Parameters
+        ----------
+        other : DFA
+            L'autre automate, de même alphabet.
+
+        Returns
+        -------
+        bool
+            Le résultat de `is_isomorphic_to`.
+
+        Complexity
+        ----------
+        Celle de `is_isomorphic_to`.
+        """
+        return self.is_isomorphic_to(other)
+
     def is_universal(self) -> bool:
         """
         Teste si l'automate accepte tous les mots de l'alphabet.

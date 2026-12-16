@@ -29,6 +29,57 @@ class LanguageMixin:
         """
         return self.useful_states() <= self.final_states
 
+    def prefix_closed_sublanguage(self: SelfT) -> SelfT:
+        """
+        Construit le plus grand sous-langage clos par préfixe.
+
+        C'est l'ensemble des mots dont **tous** les préfixes (le mot lui
+        même compris) sont dans le langage. On ne garde que les états
+        finals atteignables depuis l'état initial en ne passant que par
+        des états finals : toute transition vers un état non final mène
+        à un puits.
+
+        Returns
+        -------
+        DFA
+            Un DFA complet du plus grand sous-langage clos par préfixe.
+            Il est vide si l'état initial n'est pas final.
+
+        Complexity
+        ----------
+        O(|Q| · |Σ|)
+        """
+        dfa = self.complete()
+        start = dfa.initial_state
+        kept = set()
+        if start in dfa.final_states:
+            kept.add(start)
+            stack = [start]
+            while stack:
+                state = stack.pop()
+                for target in dfa.transitions[state].values():
+                    if target in dfa.final_states and target not in kept:
+                        kept.add(target)
+                        stack.append(target)
+        sink = "puits"
+        while sink in kept:
+            sink += "_"
+        transitions = {
+            state: {
+                symbol: (target if target in kept else sink)
+                for symbol, target in dfa.transitions[state].items()
+            }
+            for state in kept
+        }
+        transitions[sink] = {symbol: sink for symbol in dfa.input_symbols}
+        return self.__class__(
+            states=kept | {sink},
+            input_symbols=dfa.input_symbols,
+            transitions=transitions,
+            initial_state=start if kept else sink,
+            final_states=kept,
+        )
+
     def quotient_left(self: SelfT, word: str) -> SelfT:
         """
         Construit le quotient à gauche : {v | word·v est dans le langage}.

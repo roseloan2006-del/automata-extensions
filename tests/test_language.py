@@ -56,3 +56,31 @@ def test_quotient_unknown_letter(parity):
         parity.quotient_left("z")
     with pytest.raises(ValueError):
         parity.quotient_right("z")
+
+
+def test_prefix_closed_sublanguage_parity(parity):
+    """Cas classique : « pair » est initial et final, « impair » ne l'est pas.
+
+    Le plus grand sous-langage clos par préfixe ne garde que « b* ».
+    """
+    sous = parity.prefix_closed_sublanguage()
+    assert sous.accepts_input("bbb")
+    assert not sous.accepts_input("aa")
+    assert sous.is_prefix_closed()
+
+
+def test_prefix_closed_sublanguage_of_prefix_closed(messy):
+    """Un langage déjà clos par préfixe ne change pas."""
+    clos = messy.prefix_closed_sublanguage()
+    assert clos.is_prefix_closed()
+    assert clos.is_included_in(messy)
+
+
+def test_prefix_closed_sublanguage_initial_not_final(empty_language):
+    """Cas vide : initial non final donne le langage vide."""
+    assert empty_language.prefix_closed_sublanguage().is_empty()
+
+
+def test_prefix_closed_sublanguage_one_state(one_state):
+    """Cas minimal : un seul état final, le langage reste a*."""
+    assert one_state.prefix_closed_sublanguage().is_equivalent(one_state)

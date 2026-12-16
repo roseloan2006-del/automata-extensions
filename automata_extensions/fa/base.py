@@ -10,6 +10,7 @@ from ._types import SelfT, State
 
 from .mixins.accessibility import AccessibilityMixin
 from .mixins.arden import ArdenMixin
+from .mixins.elimination import StateEliminationMixin
 from .mixins.execution import ExecutionMixin
 from .mixins.export import ExportMixin
 from .mixins.grammar import GrammarExportMixin
@@ -25,6 +26,7 @@ class ExtendedFA(
     GrammarExportMixin,
     GraphMixin,
     ReverseMixin,
+    StateEliminationMixin,
     FA,
 ):
     """

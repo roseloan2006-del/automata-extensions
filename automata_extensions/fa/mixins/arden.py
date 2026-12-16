@@ -139,11 +139,20 @@ class ArdenMixin:
                         row[key] = union(row.get(key), concat(factor, value))
         return equations[start].get(END)
 
-    def to_regex(self) -> str:
+    def to_regex(self, method: str = "arden") -> str:
         """
         Donne une expression régulière du langage, lisible par `parse`.
 
-        C'est `to_regex_arden`, avec « ∅ » pour le langage vide.
+        Parameters
+        ----------
+        method : str, optional
+            « arden » (par défaut, `to_regex_arden`) ou « elimination »
+            (`to_regex_elimination`).
+
+        Raises
+        ------
+        ValueError
+            Si la méthode est inconnue.
 
         Returns
         -------
@@ -155,5 +164,10 @@ class ArdenMixin:
         ----------
         O(|Q|³) opérations sur des expressions.
         """
-        result = self.to_regex_arden()
+        if method == "arden":
+            result = self.to_regex_arden()
+        elif method == "elimination":
+            result = self.to_regex_elimination()
+        else:
+            raise ValueError(f"méthode inconnue : {method}")
         return "∅" if result is None else result

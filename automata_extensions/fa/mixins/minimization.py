@@ -10,6 +10,21 @@ from .._types import SelfT, State
 class MinimizationMixin:
     """Minimisation d'un automate déterministe."""
 
+    def minimize(self: SelfT) -> SelfT:
+        """
+        Nom de l'énoncé pour `minimized`.
+
+        Returns
+        -------
+        DFA
+            Le DFA minimal complet, comme `minimized`.
+
+        Complexity
+        ----------
+        O(|Q|² · |Σ|)
+        """
+        return self.minimized()
+
     def minimized(self: SelfT) -> SelfT:
         """
         Construit le DFA minimal du même langage.

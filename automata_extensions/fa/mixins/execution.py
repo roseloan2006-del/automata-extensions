@@ -40,6 +40,29 @@ class ExecutionMixin:
             pass  # mot refusé : on garde le chemin parcouru
         return states
 
+    def run(self, word: str) -> str:
+        """
+        Résume l'exécution d'un mot sur une seule ligne.
+
+        Parameters
+        ----------
+        word : str
+            Le mot à lire.
+
+        Returns
+        -------
+        str
+            Les états traversés séparés par « → », suivis de « accepté »
+            ou « refusé ». Exemple : « q0 → q1 → q0 → accepté ».
+
+        Complexity
+        ----------
+        Celle de `trace`.
+        """
+        path = " → ".join(self._show(state) for state in self.trace(word))
+        verdict = "accepté" if self.accepts_input(word) else "refusé"
+        return f"{path} → {verdict}"
+
     def print_trace(self, word: str) -> None:
         """
         Affiche chaque étape de la lecture d'un mot, puis le verdict.
