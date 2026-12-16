@@ -84,3 +84,52 @@ def epsilon_nfa():
         initial_state="i",
         final_states={"q"},
     )
+
+
+@pytest.fixture
+def redundant():
+    """DFA non minimal : « 1 » et « 2 » sont équivalents (mots en « a »)."""
+    return ExtendedDFA(
+        states={"0", "1", "2", "3"},
+        input_symbols={"a", "b"},
+        transitions={
+            "0": {"a": "1", "b": "2"},
+            "1": {"a": "3", "b": "3"},
+            "2": {"a": "3", "b": "3"},
+            "3": {"a": "3", "b": "3"},
+        },
+        initial_state="0",
+        final_states={"1", "2"},
+    )
+
+
+@pytest.fixture
+def several_components():
+    """DFA avec deux composantes fortement connexes : « a* puis b* »."""
+    return ExtendedDFA(
+        states={"A", "B", "C"},
+        input_symbols={"a", "b"},
+        transitions={
+            "A": {"a": "A", "b": "B"},
+            "B": {"a": "C", "b": "B"},
+            "C": {"a": "C", "b": "C"},
+        },
+        initial_state="A",
+        final_states={"A", "B"},
+    )
+
+
+@pytest.fixture
+def nondeterministic():
+    """NFA sans ε-transition : mots dont l'avant-dernière lettre est « a »."""
+    return ExtendedNFA(
+        states={"0", "1", "2"},
+        input_symbols={"a", "b"},
+        transitions={
+            "0": {"a": {"0", "1"}, "b": {"0"}},
+            "1": {"a": {"2"}, "b": {"2"}},
+            "2": {},
+        },
+        initial_state="0",
+        final_states={"2"},
+    )

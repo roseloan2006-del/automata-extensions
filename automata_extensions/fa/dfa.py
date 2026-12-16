@@ -23,6 +23,19 @@ class ExtendedDFA(
     DFA,
 ):
     """DFA d'automata-lib enrichi avec nos méthodes."""
+    def is_deterministic(self) -> bool:
+        """ Teste si l'automate est déterministe.
+
+        Returns
+        -------
+        bool
+            Toujours vrai pour un DFA.
+
+        Complexity
+        ----------
+        O(1)
+        """
+        return True
 
     def _restrict(self, keep: frozenset[State]) -> ExtendedDFA:
         """Sous-automate induit par les états de keep."""
