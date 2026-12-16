@@ -2,3 +2,6 @@ __pycache__/
 .pytest_cache/
 *.dot
 mon_dfa.png
+*.egg-info/
+build/
+dist/
