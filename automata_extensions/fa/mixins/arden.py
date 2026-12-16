@@ -91,6 +91,36 @@ def star(a: str | None) -> str:
 class ArdenMixin:
     """Calcul d'une expression régulière équivalente à l'automate."""
 
+    def equation_system(self) -> list[str]:
+        """
+        Écrit le système d'équations du langage, une équation par état.
+
+        Pour chaque état q, « L(q) » est le langage reconnu depuis q :
+        « L(q) = a·L(p) | ... » avec une alternative par transition
+        « q -a-> p », plus « ε » si q est final. Résoudre ce système avec
+        le lemme d'Arden donne `to_regex_arden`.
+
+        Returns
+        -------
+        list of str
+            Une équation par état, l'état initial en premier.
+
+        Complexity
+        ----------
+        O(|Q| + |E| log |E|)
+        """
+        rows: dict[State, list[str]] = {q: [] for q in self.states}
+        for p, q, symbol in self.iter_transitions():
+            term = f"L({self._show(q)})"
+            rows[p].append(f"{symbol}·{term}" if symbol else term)
+        for q in self.final_states:
+            rows[q].append("ε")
+        others = sorted(self.states - {self.initial_state}, key=str)
+        return [
+            f"L({self._show(q)}) = " + (" | ".join(sorted(rows[q])) or "∅")
+            for q in [self.initial_state] + others
+        ]
+
     def to_regex_arden(self) -> str | None:
         """
         Calcule une expression régulière du langage (lemme d'Arden).

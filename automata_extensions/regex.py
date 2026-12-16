@@ -157,6 +157,96 @@ class Regex:
             print(f"dérivée par {letter} :", step)
         print("accepté" if steps[-1].nullable() else "refusé")
 
+    def to_nfa(self, input_symbols: Iterable[str] | None = None):
+        """
+        Construit un NFA du langage par la construction de Thompson.
+
+        Chaque opérateur devient un petit automate à un état de départ et
+        un état d'arrivée, relié aux autres par des ε-transitions :
+        une lettre est une flèche, l'union ajoute un départ et une
+        arrivée communs, la concaténation met les automates bout à bout,
+        l'étoile ajoute un retour en arrière et un court-circuit.
+
+        Parameters
+        ----------
+        input_symbols : iterable of str, optional
+            L'alphabet. Par défaut, les lettres de l'expression.
+
+        Returns
+        -------
+        NFA
+            Un NFA avec ε-transitions, de taille au plus 2 fois celle de
+        l'expression. Ses états s'appellent « t0 », « t1 », etc.
+
+        Raises
+        ------
+        ValueError
+            Si l'expression utilise une lettre hors de l'alphabet.
+
+        Complexity
+        ----------
+        O(n), avec n la taille de l'expression.
+
+        References
+        ----------
+        Thompson, K. Regular expression search algorithm (1968).
+        """
+        from .fa.nfa import ExtendedNFA
+
+        found = self.letters()
+        letters = set(input_symbols) if input_symbols is not None else found
+        if not found <= letters:
+            raise ValueError(
+                f"lettres hors de l'alphabet : {sorted(found - letters)}"
+            )
+        transitions: dict[str, dict[str, set[str]]] = {}
+
+        def new() -> str:
+            name = f"t{len(transitions)}"
+            transitions[name] = {}
+            return name
+
+        def link(p: str, letter: str, q: str) -> None:
+            transitions[p].setdefault(letter, set()).add(q)
+
+        def build(regex: Regex) -> tuple[str, str]:
+            if isinstance(regex, Symbol):
+                start, end = new(), new()
+                link(start, regex.char, end)
+            elif isinstance(regex, Epsilon):
+                start, end = new(), new()
+                link(start, "", end)
+            elif isinstance(regex, Union):
+                start, end = new(), new()
+                for term in regex.terms:
+                    first, last = build(term)
+                    link(start, "", first)
+                    link(last, "", end)
+            elif isinstance(regex, Concat):
+                parts = [build(factor) for factor in regex.factors]
+                for (_, last), (first, _) in zip(parts, parts[1:]):
+                    link(last, "", first)
+                start, end = parts[0][0], parts[-1][1]
+            elif isinstance(regex, Star):
+                start, end = new(), new()
+                first, last = build(regex.inner)
+                link(start, "", first)
+                link(start, "", end)
+                link(last, "", first)
+                link(last, "", end)
+            else:  # Empty : aucun chemin de départ à arrivée
+                start, end = new(), new()
+            return start, end
+
+        start, end = build(self)
+        return ExtendedNFA(
+            states=set(transitions),
+            input_symbols=letters,
+            transitions=transitions,
+            initial_state=start,
+            final_states={end},
+        )
+
     def to_dfa(self, input_symbols: Iterable[str] | None = None):
         """
         Construit le DFA dont les états sont les dérivées de l'expression.
