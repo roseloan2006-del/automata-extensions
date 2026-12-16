@@ -11,9 +11,12 @@ from .mixins.completion import CompletionMixin
 from .mixins.equivalence import EquivalenceMixin
 from .mixins.language import LanguageMixin
 from .mixins.minimization import MinimizationMixin
+from .mixins.monoid import MonoidMixin
 from .mixins.nerode import NerodeMixin
+from .mixins.morphism import MorphismMixin
 from .mixins.operations import OperationsMixin
 from .mixins.product import ProductMixin
+from .mixins.residual import ResidualMixin
 
 
 class ExtendedDFA(
@@ -22,9 +25,12 @@ class ExtendedDFA(
     EquivalenceMixin,
     LanguageMixin,
     MinimizationMixin,
+    MonoidMixin,
+    MorphismMixin,
     NerodeMixin,
     OperationsMixin,
     ProductMixin,
+    ResidualMixin,
     ExtendedFA,
     DFA,
 ):
