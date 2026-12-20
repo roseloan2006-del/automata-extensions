@@ -99,7 +99,7 @@ automata_extensions/
 │   ├── nfa.py           ExtendedNFA
 │   ├── gnfa.py          ExtendedGNFA
 │   └── mixins/          un fichier par famille d'algorithmes
-└── regex.py             expressions régulières, dérivées, Thompson
+└── regex.py             expressions régulières, dérivées
 tests/                   un fichier de tests par famille
 docs/images/             schémas de la documentation
 README.md
