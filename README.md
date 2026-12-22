@@ -30,6 +30,9 @@ Puis, au prompt `>>>` :
 Si vous modifiez `demo_video.py`, quittez Python avec `exit()` et relancez la commande : le fichier n'est lu qu'au démarrage.
 
 ## Arborescence du projet
+
+```
+
 .
 ├── .gitignore
 ├── README.md
@@ -76,6 +79,7 @@ Si vous modifiez `demo_video.py`, quittez Python avec `exit()` et relancez la co
     ├── test_regex.py
     ├── test_thompson.py
     └── test_subautomaton.py
+```
 
 Les mixins de ExtendedFA (base.py) servent à tous les automates : accessibilité, graphe, exécution, élimination d'états, Arden. Ceux de ExtendedDFA (dfa.py) sont réservés aux automates déterministes : complétion, produit, comparaison, équivalence, minimisation. Celui de ExtendedNFA (nfa.py) est la déterminisation.
 
