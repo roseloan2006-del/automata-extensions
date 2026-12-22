@@ -29,6 +29,56 @@ Puis, au prompt `>>>` :
 
 Si vous modifiez `demo_video.py`, quittez Python avec `exit()` et relancez la commande : le fichier n'est lu qu'au démarrage.
 
+## Arborescence du projet
+.
+├── .gitignore
+├── README.md
+├── LICENSE
+├── requirements.txt
+├── examples/
+│   └── demo_video.py            # les automates et commandes de la vidéo
+├── automata_extensions/
+│   ├── __init__.py
+│   ├── regex.py                 # expressions régulières, dérivées, Thompson
+│   └── fa/
+│       ├── __init__.py
+│       ├── _types.py            # types communs
+│       ├── base.py              # ExtendedFA : ce qui est commun à tous les automates
+│       ├── dfa.py               # ExtendedDFA : automates déterministes
+│       ├── nfa.py               # ExtendedNFA : automates non déterministes
+│       ├── gnfa.py              # ExtendedGNFA : automates généralisés
+│       └── mixins/              # un fichier par famille d'algorithmes
+│           ├── accessibility.py
+│           ├── graph.py
+│           ├── execution.py
+│           ├── completion.py
+│           ├── product.py
+│           ├── comparison.py
+│           ├── equivalence.py
+│           ├── minimization.py
+│           ├── determinization.py
+│           ├── elimination.py
+│           └── arden.py
+└── tests/                       # un fichier de tests par mixin
+    ├── conftest.py              # automates partagés par les tests
+    ├── test_accessibility.py
+    ├── test_graph.py
+    ├── test_execution.py
+    ├── test_completion.py
+    ├── test_product.py
+    ├── test_comparison.py
+    ├── test_equivalence.py
+    ├── test_minimization.py
+    ├── test_determinization.py
+    ├── test_gnfa.py
+    ├── test_elimination.py
+    ├── test_arden.py
+    ├── test_regex.py
+    ├── test_thompson.py
+    └── test_subautomaton.py
+
+Les mixins de ExtendedFA (base.py) servent à tous les automates : accessibilité, graphe, exécution, élimination d'états, Arden. Ceux de ExtendedDFA (dfa.py) sont réservés aux automates déterministes : complétion, produit, comparaison, équivalence, minimisation. Celui de ExtendedNFA (nfa.py) est la déterminisation.
+
 ## Ce que contient le code
 
 Les classes `ExtendedDFA`, `ExtendedNFA` et `ExtendedGNFA` héritent de celles d'automata-lib. Les algorithmes sont rangés dans des petits fichiers, appelés mixins, dans `automata_extensions/fa/mixins/`. Les expressions régulières sont dans `automata_extensions/regex.py`.
