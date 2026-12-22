@@ -1,4 +1,4 @@
-# automata_extensions (version vidéo)
+# automata_extensions
 
 Il contient une extension de la bibliothèque Python [automata-lib](https://github.com/caleb531/automata) 9.2.0 (sans la modifier) pour manipuler des automates finis, un peu comme on peut le faire avec AUDE.
 
