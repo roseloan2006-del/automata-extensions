@@ -1,10 +1,9 @@
 """États équivalents d'un DFA (partition de Moore)."""
 
-from __future__ import annotations
-
+from collections.abc import Iterable
 from itertools import combinations
 
-from .._types import State
+from .._types import SelfT, State
 
 
 class EquivalenceMixin:
@@ -141,4 +140,21 @@ class EquivalenceMixin:
             for first, second in combinations(classes, 2)
             for p in first
             for q in second
+        )
+
+    def _rebuild(
+        self: SelfT,
+        dfa,
+        initial_state: State,
+        final_states: Iterable[State],
+    ) -> SelfT:
+        """
+        Reconstruit un DFA avec un autre état initial et d'autres finals.
+        """
+        return self.__class__(
+            states=dfa.states,
+            input_symbols=dfa.input_symbols,
+            transitions=dfa.transitions,
+            initial_state=initial_state,
+            final_states=final_states,
         )

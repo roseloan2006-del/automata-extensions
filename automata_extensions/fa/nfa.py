@@ -7,12 +7,10 @@ from automata.fa.nfa import NFA
 from ._types import State
 from .base import ExtendedFA
 from .mixins.determinization import DeterminizationMixin
-from .mixins.grammar import GrammarImportMixin
 
 
 class ExtendedNFA(
     DeterminizationMixin,
-    GrammarImportMixin,
     ExtendedFA,
     NFA,
 ):

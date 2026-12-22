@@ -1,4 +1,4 @@
-from automata_extensions.fa import ExtendedDFA, ExtendedNFA
+from automata_extensions.fa import ExtendedDFA, ExtendedNFA, ExtendedGNFA
 from automata_extensions.regex import parse
 
 # DFA complet : mots avec un nombre pair de « a »
@@ -86,12 +86,45 @@ fin_b = ExtendedDFA(
     final_states={"y"},
 )
 
-# Pour le shuffle : accepte seulement « c »
-c_seul = ExtendedDFA(
+# DFA du langage « a* puis b* » (pour le monoïde et le préfixe)
+a_puis_b = ExtendedDFA(
+    states={"A", "B", "C"},
+    input_symbols={"a", "b"},
+    transitions={
+        "A": {"a": "A", "b": "B"},
+        "B": {"a": "C", "b": "B"},
+        "C": {"a": "C", "b": "C"},
+    },
+    initial_state="A",
+    final_states={"A", "B"},
+)
+
+# Pour la partie concaténation : deux petits DFA incomplets
+a_seul = ExtendedDFA(
     states={"0", "1"},
-    input_symbols={"c"},
-    transitions={"0": {"c": "1"}, "1": {}},
+    input_symbols={"a", "b"},
+    transitions={"0": {"a": "1"}, "1": {}},
     initial_state="0",
     final_states={"1"},
     allow_partial=True,
+)  # accepte seulement « a »
+b_seul = ExtendedDFA(
+    states={"0", "1"},
+    input_symbols={"a", "b"},
+    transitions={"0": {"b": "1"}, "1": {}},
+    initial_state="0",
+    final_states={"1"},
+    allow_partial=True,
+)  # accepte seulement « b »
+
+# Partie comparison : « pair » avec d'autres noms d'états
+pair_bis = ExtendedDFA(
+    states={"u", "v"},
+    input_symbols={"a", "b"},
+    transitions={
+        "u": {"a": "v", "b": "u"},
+        "v": {"a": "u", "b": "v"},
+    },
+    initial_state="u",
+    final_states={"u"},
 )
