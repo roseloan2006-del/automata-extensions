@@ -13,7 +13,7 @@ pair = ExtendedDFA(
     final_states={"pair"},
 )
 
-# DFA incomplet : accepte seulement « ab »
+# DFA incomplet : accepte seulement « ab » 
 ab = ExtendedDFA(
     states={"0", "1", "2"},
     input_symbols={"a", "b"},
@@ -23,7 +23,7 @@ ab = ExtendedDFA(
     allow_partial=True,
 )
 
-# DFA avec un état inaccessible (isole) et un puits (mort)
+# DFA avec un état inaccessible (isole) et un puits (mort) 
 sale = ExtendedDFA(
     states={"0", "1", "mort", "isole"},
     input_symbols={"a", "b"},
@@ -37,7 +37,7 @@ sale = ExtendedDFA(
     final_states={"1"},
 )
 
-# Pour la partie parcours : un arbre qui se referme sur l'état 3
+# Pour la partie parcours : un arbre qui se referme sur l'état 3 
 arbre = ExtendedDFA(
     states={"0", "1", "2", "3"},
     input_symbols={"a", "b"},
@@ -65,7 +65,7 @@ redondant = ExtendedDFA(
     final_states={"1", "2"},
 )
 
-# NFA avec ε-transition : mots qui finissent par « a »
+# NFA avec ε-transition : mots qui finissent par « a » 
 nfa_eps = ExtendedNFA(
     states={"i", "p", "q"},
     input_symbols={"a", "b"},
@@ -84,47 +84,4 @@ fin_b = ExtendedDFA(
     },
     initial_state="x",
     final_states={"y"},
-)
-
-# DFA du langage « a* puis b* » (pour le monoïde et le préfixe)
-a_puis_b = ExtendedDFA(
-    states={"A", "B", "C"},
-    input_symbols={"a", "b"},
-    transitions={
-        "A": {"a": "A", "b": "B"},
-        "B": {"a": "C", "b": "B"},
-        "C": {"a": "C", "b": "C"},
-    },
-    initial_state="A",
-    final_states={"A", "B"},
-)
-
-# Pour la partie concaténation : deux petits DFA incomplets
-a_seul = ExtendedDFA(
-    states={"0", "1"},
-    input_symbols={"a", "b"},
-    transitions={"0": {"a": "1"}, "1": {}},
-    initial_state="0",
-    final_states={"1"},
-    allow_partial=True,
-)  # accepte seulement « a »
-b_seul = ExtendedDFA(
-    states={"0", "1"},
-    input_symbols={"a", "b"},
-    transitions={"0": {"b": "1"}, "1": {}},
-    initial_state="0",
-    final_states={"1"},
-    allow_partial=True,
-)  # accepte seulement « b »
-
-# Partie comparison : « pair » avec d'autres noms d'états
-pair_bis = ExtendedDFA(
-    states={"u", "v"},
-    input_symbols={"a", "b"},
-    transitions={
-        "u": {"a": "v", "b": "u"},
-        "v": {"a": "u", "b": "v"},
-    },
-    initial_state="u",
-    final_states={"u"},
 )
